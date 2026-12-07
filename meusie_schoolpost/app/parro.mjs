@@ -63,6 +63,24 @@ function logVorm(vangst) {
   log("Parro-gegevens gezien: " + Object.entries(per).map(([p, t]) => `${p} (${t})`).join("; "));
 }
 
+async function naarChats(page, vangst) {
+  const voor = vangst.length;
+  if (!(await klikOpTekst(page, "Chats"))) return "Chats: knop niet gevonden";
+  const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)), 30000);
+  await wacht(2000);
+  await semantiekAan(page);
+  return kwam ? "ok" : "Chats: overzicht kwam niet binnen";
+}
+
+// de rijen in het chatoverzicht waarvan de naam mag (de naam staat in het label van de rij)
+async function chatRijen(page, toegestaan) {
+  const rijen = await page.evaluate(() => [...document.querySelectorAll("flt-semantics[role=button][aria-label]")].map((e) => {
+    const r = e.getBoundingClientRect();
+    return { titel: (e.getAttribute("aria-label") || "").split("\n")[0].trim(), x: r.left + Math.min(r.width / 3, 140), y: r.top + r.height / 2, top: r.top };
+  })).catch(() => []);
+  return rijen.filter((r) => r.titel && toegestaan(r.titel)).sort((a, b) => a.top - b.top);
+}
+
 async function naarHome(page, vangst) {
   const voor = vangst.length;
   await page.goto("https://talk.parro.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -131,54 +149,65 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
 
     // 2. Chats: het tabblad Chats openen en het overzicht lezen; alleen de chats die mogen (bijvoorbeeld de kindgesprekken met de juf)
     {
-      const voor = vangst.length;
-      if (await klikOpTekst(page, "Chats")) {
-        const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)), 30000);
-        await wacht(2000);
-        if (!kwam) verslag.push("Chats: overzicht kwam niet binnen");
-      } else verslag.push("Chats: knop niet gevonden");
+      const r = await naarChats(page, vangst);
+      if (r !== "ok") verslag.push(r);
     }
     const toegestaan = (titel) => opties.parro_chats_toestaan.some((w) => String(titel || "").toLowerCase().includes(w));
     const chats = [];
     for (const v of vangst.filter((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query))) {
       for (const c of items(v.json)) if (!c?.archived && !chats.some((x) => idVan(x) === idVan(c))) chats.push(c);
     }
-    for (const c of chats) {
-      if (!toegestaan(c?.title)) continue;
-      const lm = c?.lastMessage;
-      if (!lm || lm.deleted || !vers(lm.createdAt)) continue;
-      const wie = naamVan(lm.identity);
-      if (isEigen(lm.identity)) continue; // ons eigen bericht
-      if (opties.parro_chats_openen) {
-        // volledig lezen: chat openen en alle nieuwe berichten doorgeven (markeert ze in Parro als gelezen)
+    if (opties.parro_chats_openen) {
+      // Volledig lezen: elke toegestane chat openen en alle nieuwe berichten doorgeven (markeert ze in Parro als gelezen).
+      // In de lijst staan soms meerdere chats met dezelfde naam, dus we openen ze op volgorde en herkennen ze aan het nummer van de chat.
+      const titelVan = Object.fromEntries(chats.map((c) => [String(idVan(c)), c.title]));
+      const geopend = new Set();
+      for (let i = 0; i < 8; i++) {
+        const rijen = await chatRijen(page, toegestaan);
+        if (i >= rijen.length) break;
         const voor = vangst.length;
-        if (await klikOpTekst(page, c.title)) {
-          await wachtTot(async () => vangst.slice(voor).some((v) => /^chatroom\/[^/]+\/chatmessage$/.test(v.pad)), 20000);
-          await wacht(1500);
-          for (const v of vangst.slice(voor).filter((v) => /^chatroom\/[^/]+\/chatmessage$/.test(v.pad))) {
-            for (const m of items(v.json)) {
-              if (m?.deleted || !vers(m?.createdAt)) continue;
-              if (isEigen(m?.identity)) continue;
-              const ref = `parro:chat:${idVan(m) ?? (idVan(c) + ":" + m?.createdAt)}`;
-              if (gezien(ref)) continue;
-              const t = tekstVan(m) || (m?.attachment ? "(Stuurde een foto of bestand, te zien in Parro.)" : "");
-              if (!t) continue;
-              uit.push({ app: "parro", id: ref, soort: "chat", title: `Chat ${c.title}`.slice(0, 300), from: naamVan(m?.identity), text: t });
-            }
+        await page.mouse.click(rijen[i].x, rijen[i].y);
+        const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => /^chatroom\/[^/]+\/chatmessage$/.test(v.pad)), 20000);
+        await wacht(2000);
+        for (const v of vangst.slice(voor).filter((v) => /^chatroom\/[^/]+\/chatmessage$/.test(v.pad))) {
+          const chatId = v.pad.split("/")[1];
+          if (geopend.has(chatId)) continue;
+          geopend.add(chatId);
+          const titel = titelVan[chatId] || rijen[i].titel;
+          if (!toegestaan(titel)) continue; // voor de zekerheid nog een keer
+          for (const m of items(v.json)) {
+            if (m?.deleted || !vers(m?.createdAt)) continue;
+            if (isEigen(m?.identity)) continue; // ons eigen bericht
+            const ref = `parro:chat:${idVan(m) ?? (chatId + ":" + m?.createdAt)}`;
+            if (gezien(ref)) continue;
+            const t = tekstVan(m) || (m?.attachment ? "(Stuurde een foto of bestand, te zien in Parro.)" : "");
+            if (!t) continue;
+            uit.push({ app: "parro", id: ref, soort: "chat", title: `Chat ${titel}`.slice(0, 300), from: naamVan(m?.identity),
+              text: `${t}\n\nGestuurd op ${new Date(m?.createdAt || Date.now()).toLocaleString("nl-NL", { timeZone: "Europe/Amsterdam" })}.` });
           }
-          await naarHome(page, vangst);
         }
-        continue;
+        if (!kwam) verslag.push(`Chat ${i + 1}: berichten kwamen niet binnen`);
+        await naarHome(page, vangst);
+        await naarChats(page, vangst);
       }
-      const ref = `parro:chat:${idVan(c)}:${lm.createdAt}`;
-      if (gezien(ref)) continue;
-      const t = tekstVan(lm);
-      const nieuw = Number(c?.unreadCount || 0);
-      const tekst = [
-        t ? `Laatste bericht van ${wie || "de school"}: ${t}` : `${wie || "De school"} stuurde een foto of bestand.`,
-        nieuw > 1 ? `Er staan ${nieuw} ongelezen berichten in deze chat in Parro; lees ze daar.` : "",
-      ].filter(Boolean).join("\n\n");
-      uit.push({ app: "parro", id: ref, soort: "chat", title: `Chat ${c.title}`.slice(0, 300), from: wie, text: tekst });
+      verslag.push(`${geopend.size} chats geopend`);
+    } else {
+      for (const c of chats) {
+        if (!toegestaan(c?.title)) continue;
+        const lm = c?.lastMessage;
+        if (!lm || lm.deleted || !vers(lm.createdAt)) continue;
+        const wie = naamVan(lm.identity);
+        if (isEigen(lm.identity)) continue; // ons eigen bericht
+        const ref = `parro:chat:${idVan(c)}:${lm.createdAt}`;
+        if (gezien(ref)) continue;
+        const t = tekstVan(lm);
+        const nieuw = Number(c?.unreadCount || 0);
+        const tekst = [
+          t ? `Laatste bericht van ${wie || "de school"}: ${t}` : `${wie || "De school"} stuurde een foto of bestand.`,
+          nieuw > 1 ? `Er staan ${nieuw} ongelezen berichten in deze chat in Parro; lees ze daar.` : "",
+        ].filter(Boolean).join("\n\n");
+        uit.push({ app: "parro", id: ref, soort: "chat", title: `Chat ${c.title}`.slice(0, 300), from: wie, text: tekst });
+      }
     }
 
     logVorm(vangst);

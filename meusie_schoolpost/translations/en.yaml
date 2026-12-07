@@ -15,7 +15,7 @@ configuration:
     description: Alleen chats waarvan de naam een van deze woorden bevat, gaan naar Meusie. Alle andere chats blijven op de Pi.
   parro_chats_openen:
     name: Chats openen
-    description: "Uit (aangeraden): alleen het laatste bericht uit het overzicht, chats blijven ongelezen. Aan: de hele chat lezen, dan staat hij in Parro op gelezen."
+    description: "Aan: de toegestane chats worden geopend en alle nieuwe berichten gaan naar Meusie; ze staan daarna in Parro op gelezen. Uit: alleen het laatste bericht uit het overzicht."
   isy:
     name: Isy gebruiken
     description: Komt in een volgende versie.

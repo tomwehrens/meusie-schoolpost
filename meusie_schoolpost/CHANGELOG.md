@@ -1,3 +1,6 @@
+## 0.1.3
+- Chats openen werkt nu met de echte Parro: elke toegestane chat wordt geopend en alle nieuwe berichten gaan naar Meusie. Staat voortaan standaard aan.
+
 ## 0.1.2
 - Wacht tot Parro het beginscherm en het chatoverzicht echt heeft geladen (een Pi is wat trager).
 - Logboek meldt per groep hoeveel berichten er binnenkwamen en hoeveel chats er zijn.

@@ -18,7 +18,7 @@ Deze add-on houdt een browser ingelogd bij Parro en kijkt twee keer per dag (sta
 
 ## Gelezen of niet
 
-Groepsberichten worden geopend en staan daarna in Parro op gelezen. Chats worden standaard **niet** geopend: de add-on leest alleen het laatste bericht uit het overzicht, zodat je ze zelf nog als ongelezen ziet. Zet **Chats openen** aan als je de hele chat in Meusie wilt hebben.
+Groepsberichten en de toegestane chats worden geopend, zodat alle nieuwe berichten in Meusie komen. Ze staan daarna in Parro op gelezen (alleen voor het account waarmee je hier inlogt). Zet **Chats openen** uit als je chats liever zelf als ongelezen ziet; dan krijgt Meusie alleen het laatste bericht uit het overzicht.
 
 ## Als Parro je uitlogt
 
