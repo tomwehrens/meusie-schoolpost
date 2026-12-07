@@ -1,3 +1,6 @@
+## 0.1.8
+- Logboek laat zien hoe Parro zijn opslag in de browser opent als de chats niet laden (alleen technische meldingen).
+
 ## 0.1.7
 - Als het chatoverzicht niet laadt, staat in het logboek welke verzoeken en foutmeldingen Parro gaf (zonder inhoud). Langer wachten bij de laatste poging.
 

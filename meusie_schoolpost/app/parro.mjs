@@ -16,6 +16,35 @@ export const schoon = (s) => String(s || "")
   .replace(/\n{3,}/g, "\n\n").trim();
 const tekstVan = (m) => schoon(m?.contents ?? m?.content ?? m?.text ?? m?.message ?? m?.body ?? "");
 
+// Kijkt mee hoe Parro zijn opslag in de browser opent (workers en databank). Alleen voor het logboek.
+const DIAG = `(() => {
+  const meld = (t) => { try { console.info("MEUSIE-DIAG " + t); } catch (e) {} };
+  const kort = (u) => String(u).replace(/^https?:\\/\\/[^/]+/, "").slice(0, 60);
+  for (const naam of ["Worker", "SharedWorker"]) {
+    const Oud = self[naam];
+    if (!Oud) { meld(naam + " ontbreekt"); continue; }
+    self[naam] = function (url, opt) {
+      meld(naam + " start " + kort(url));
+      try {
+        const w = new Oud(url, opt);
+        w.addEventListener && w.addEventListener("error", (e) => meld(naam + " fout " + kort(url) + ": " + (e.message || "onbekend")));
+        return w;
+      } catch (e) { meld(naam + " kon niet starten " + kort(url) + ": " + e); throw e; }
+    };
+    self[naam].prototype = Oud.prototype;
+  }
+  const open = indexedDB.open.bind(indexedDB);
+  indexedDB.open = (n, v) => {
+    const q = open(n, v); const t0 = Date.now();
+    meld("indexedDB open " + String(n).slice(0, 30));
+    q.addEventListener("success", () => meld("indexedDB klaar " + String(n).slice(0, 30) + " na " + (Date.now() - t0) + "ms"));
+    q.addEventListener("error", () => meld("indexedDB fout " + String(n).slice(0, 30)));
+    q.addEventListener("blocked", () => meld("indexedDB geblokkeerd " + String(n).slice(0, 30)));
+    return q;
+  };
+  meld("start; crossOriginIsolated=" + self.crossOriginIsolated + "; opfs=" + !!(navigator.storage && navigator.storage.getDirectory));
+})();`;
+
 function vanger(page) {
   const vangst = [];
   // voor het logboek: welke verzoeken Parro deed en welke mislukten (alleen het pad, geen inhoud)
@@ -23,6 +52,8 @@ function vanger(page) {
   const kort = (u) => { try { const x = new URL(u); return (x.host === "rest-v2.parro.com" ? "" : x.host) + x.pathname.replace("/rest/v2/", "").replace(/\d{3,}/g, "#") + (x.search.includes("archived") ? "?archived" : ""); } catch { return "?"; } };
   page.on("request", (q) => { if (!/talk\.parro\.com\/(assets|canvaskit|splash)|fonts|gstatic|googletag|google-analytics/.test(q.url())) vangst.verzoeken.push({ t: Date.now(), pad: kort(q.url()), soort: "verzoek" }); });
   page.on("requestfailed", (q) => vangst.verzoeken.push({ t: Date.now(), pad: kort(q.url()), soort: "mislukt: " + (q.failure()?.errorText || "?") }));
+  vangst.diag = [];
+  page.on("console", (m) => { const t = m.text(); if (t.startsWith("MEUSIE-DIAG ")) vangst.diag.push(t.slice(12)); });
   page.on("console", (m) => { if (m.type() === "error") vangst.verzoeken.push({ t: Date.now(), pad: "console", soort: m.text().replace(/https?:\/\/\S+/g, "[adres]").slice(0, 160) }); });
   page.on("pageerror", (e) => vangst.verzoeken.push({ t: Date.now(), pad: "fout", soort: String(e?.message || e).slice(0, 160) }));
   page.on("worker", (w) => vangst.verzoeken.push({ t: Date.now(), pad: "worker " + kort(w.url()), soort: "gestart" }));
@@ -93,7 +124,9 @@ async function naarChats(page, vangst) {
   }
   const k = (await knoppen(page)).map((x) => x.tekst.split("\n")[0]).filter((t) => t.length <= 20).slice(0, 15);
   const vz = vangst.verzoeken.filter((v) => v.t >= sinds).map((v) => `${v.pad} ${v.soort === "verzoek" ? "" : "(" + v.soort + ")"}`.trim());
-  return `Chats: overzicht kwam niet binnen (knoppen op het scherm: ${k.join(", ") || "geen"}; verzoeken sinds klik: ${vz.slice(0, 25).join(", ") || "geen"})`;
+  const opstart = vangst.verzoeken.filter((v) => v.t < sinds && (v.pad.startsWith("talk.parro.com") || v.soort !== "verzoek")).map((v) => `${v.pad}${v.soort === "verzoek" ? "" : " (" + v.soort + ")"}`);
+  const dg = [...new Set(vangst.diag)];
+  return `Chats: overzicht kwam niet binnen (knoppen op het scherm: ${k.join(", ") || "geen"}; verzoeken sinds klik: ${vz.slice(0, 25).join(", ") || "geen"}; bij het openen: ${opstart.slice(0, 20).join(", ") || "niets bijzonders"}; opslag: ${dg.slice(0, 25).join(" | ") || "geen meldingen"})`;
 }
 
 // de rijen in het chatoverzicht waarvan de naam mag (de naam staat in het label van de rij)
@@ -157,6 +190,7 @@ async function terug(page, vangst, klaar, opnieuw) {
  */
 export async function rondeParro(ctx, opties, gezien, eersteKeer) {
   const page = await ctx.newPage();
+  await page.addInitScript(DIAG);
   const vangst = vanger(page);
   const uit = [];
   const vers = (iso) => !iso || Date.now() - new Date(iso).getTime() < (eersteKeer ? 7 : 21) * 864e5;
