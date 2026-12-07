@@ -16,6 +16,7 @@ export async function open(wie) {
   if (!ctx) {
     ctx = await chromium.launchPersistentContext(PROFIEL, {
       headless: true,
+      channel: "chromium", // de volledige Chromium in plaats van de uitgeklede "headless shell"
       viewport: { width: 560, height: 900 },
       locale: "nl-NL",
       timezoneId: "Europe/Amsterdam",

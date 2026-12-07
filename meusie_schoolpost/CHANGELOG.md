@@ -1,3 +1,6 @@
+## 0.2.0
+- Nieuwere browser (Chromium 159 in plaats van 131), en de volledige browser in plaats van de uitgeklede versie. Bedoeld om de chats in Parro te laten laden.
+
 ## 0.1.8
 - Logboek laat zien hoe Parro zijn opslag in de browser opent als de chats niet laden (alleen technische meldingen).
 
