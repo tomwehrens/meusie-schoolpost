@@ -1,3 +1,7 @@
+## 0.1.2
+- Wacht tot Parro het beginscherm en het chatoverzicht echt heeft geladen (een Pi is wat trager).
+- Logboek meldt per groep hoeveel berichten er binnenkwamen en hoeveel chats er zijn.
+
 ## 0.1.1
 - Groepen worden nu herkend aan de knoppen op het Parro-beginscherm.
 - Chats: het tabblad Chats wordt geopend om het overzicht te lezen.

@@ -56,7 +56,7 @@ async function groepenOpScherm(page) {
 function logVorm(vangst) {
   const per = {};
   for (const v of vangst) {
-    const pad = v.pad.replace(/\d{3,}/g, "#");
+    const pad = (v.pad + v.query).replace(/\d{3,}/g, "#").slice(0, 70);
     const it = items(v.json);
     per[pad] = `${it.length} stuks${it[0] && typeof it[0] === "object" ? ", velden: " + Object.keys(it[0]).slice(0, 14).join(" ") : ""}`;
   }
@@ -74,9 +74,13 @@ async function naarHome(page, vangst) {
     return null;
   }, 60000);
   if (uitkomst !== "ok") throw new Uitgelogd("Parro is uitgelogd. Log opnieuw in via Home Assistant > Schoolpost.");
-  await wacht(3000);
-  await semantiekAan(page);
-  await wacht(1000);
+  // wachten tot Parro het beginscherm echt heeft getekend (op een Pi kan dat even duren)
+  await wachtTot(async () => {
+    await semantiekAan(page);
+    const k = await knoppen(page);
+    return k.some((x) => /^chats/i.test(x.tekst)) && k.some((x) => /^vorige schooljaren|^absenties/i.test(x.tekst));
+  }, 30000);
+  await wacht(1500);
 }
 
 /**
@@ -102,11 +106,13 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
         if (naam && !groepen.some((x) => x.naam === naam)) groepen.push({ naam });
       }
     }
+    const verslag = [];
     for (const g of groepen.slice(0, 8)) {
       const voor = vangst.length;
-      if (!(await klikOpTekst(page, g.naam))) continue;
-      await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")), 20000);
-      await wacht(1500);
+      if (!(await klikOpTekst(page, g.naam))) { verslag.push(`${g.naam}: niet gevonden`); await naarHome(page, vangst); continue; }
+      const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")), 25000);
+      await wacht(2000);
+      verslag.push(`${g.naam}: ${kwam ? items(vangst.slice(voor).find((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")).json).length + " berichten" : "geen berichten binnengekregen"}`);
       for (const v of vangst.slice(voor).filter((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer"))) {
         for (const b of items(v.json)) {
           if (b?.deleted || b?.draft || !vers(b?.createdAt)) continue;
@@ -127,14 +133,15 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
     {
       const voor = vangst.length;
       if (await klikOpTekst(page, "Chats")) {
-        await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom"), 20000);
+        const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)), 30000);
         await wacht(2000);
-      }
+        if (!kwam) verslag.push("Chats: overzicht kwam niet binnen");
+      } else verslag.push("Chats: knop niet gevonden");
     }
     const toegestaan = (titel) => opties.parro_chats_toestaan.some((w) => String(titel || "").toLowerCase().includes(w));
     const chats = [];
-    for (const v of vangst.filter((v) => v.pad === "chatroom" && !v.query.includes("archived"))) {
-      for (const c of items(v.json)) if (!chats.some((x) => idVan(x) === idVan(c))) chats.push(c);
+    for (const v of vangst.filter((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query))) {
+      for (const c of items(v.json)) if (!c?.archived && !chats.some((x) => idVan(x) === idVan(c))) chats.push(c);
     }
     for (const c of chats) {
       if (!toegestaan(c?.title)) continue;
@@ -175,6 +182,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
     }
 
     logVorm(vangst);
+    log(`Parro-groepen: ${verslag.join("; ") || "geen groepen gevonden"}. Chats in het overzicht: ${chats.length}, waarvan toegestaan: ${chats.filter((c) => toegestaan(c?.title)).length}.`);
     return { berichten: uit, groepen: groepen.length, chats: chats.filter((c) => toegestaan(c?.title)).length };
   } finally {
     await page.close().catch(() => {});
