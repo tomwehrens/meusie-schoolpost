@@ -1,3 +1,7 @@
+## 0.1.4
+- Niet meer onterecht 'uitgelogd': Parro telt als ingelogd zodra het beginscherm verschijnt, en laadt bij terugkeren echt opnieuw.
+- Als Parro niet goed laadt, staat in het logboek bij welke stap.
+
 ## 0.1.3
 - Chats openen werkt nu met de echte Parro: elke toegestane chat wordt geopend en alle nieuwe berichten gaan naar Meusie. Staat voortaan standaard aan.
 

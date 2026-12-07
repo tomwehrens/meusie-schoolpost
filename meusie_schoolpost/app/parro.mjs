@@ -81,23 +81,36 @@ async function chatRijen(page, toegestaan) {
   return rijen.filter((r) => r.titel && toegestaan(r.titel)).sort((a, b) => a.top - b.top);
 }
 
-async function naarHome(page, vangst) {
+const thuisKlaar = async (page) => {
+  const k = await knoppen(page);
+  return k.some((x) => /^chats/i.test(x.tekst)) && k.some((x) => /^vorige schooljaren|^absenties/i.test(x.tekst));
+};
+
+// Parro vers openen op het beginscherm. Eerst een lege pagina, zodat het echt opnieuw laadt.
+async function naarHome(page, vangst, waar = "start") {
   const voor = vangst.length;
+  const begin = Date.now();
+  await page.goto("about:blank").catch(() => {});
   await page.goto("https://talk.parro.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
   const uitkomst = await wachtTot(async () => {
-    if (page.url().includes("inloggen.parnassys.net")) return "uit";
+    const url = page.url();
+    if (url.includes("inloggen.parnassys.net") || url.includes("/login")) return "uit";
     if (vangst.slice(voor).some((v) => v.pad === "account/me")) return "ok";
-    const tekst = await page.evaluate(() => document.body?.innerText || "").catch(() => "");
-    if (/Welkom bij Parro/i.test(tekst) && /Inloggen/i.test(tekst)) return "uit";
+    if (Date.now() - begin > 4000) {
+      await semantiekAan(page);
+      if (await thuisKlaar(page)) return "ok";
+      const tekst = await page.evaluate(() => document.body?.innerText || "").catch(() => "");
+      if (/Welkom bij Parro/i.test(tekst) && /Inloggen/i.test(tekst) && !/Chats/.test(tekst)) return "uit";
+    }
     return null;
   }, 60000);
-  if (uitkomst !== "ok") throw new Uitgelogd("Parro is uitgelogd. Log opnieuw in via Home Assistant > Schoolpost.");
+  if (uitkomst === "uit") throw new Uitgelogd("Parro is uitgelogd. Log opnieuw in via Home Assistant > Schoolpost.");
+  if (uitkomst !== "ok") {
+    const u = new URL(page.url());
+    throw new Error(`Parro laadde niet goed (bij ${waar}, pagina ${u.host}${u.pathname}).`);
+  }
   // wachten tot Parro het beginscherm echt heeft getekend (op een Pi kan dat even duren)
-  await wachtTot(async () => {
-    await semantiekAan(page);
-    const k = await knoppen(page);
-    return k.some((x) => /^chats/i.test(x.tekst)) && k.some((x) => /^vorige schooljaren|^absenties/i.test(x.tekst));
-  }, 30000);
+  await wachtTot(async () => { await semantiekAan(page); return thuisKlaar(page); }, 30000);
   await wacht(1500);
 }
 
@@ -111,7 +124,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
   const uit = [];
   const vers = (iso) => !iso || Date.now() - new Date(iso).getTime() < (eersteKeer ? 7 : 21) * 864e5;
   try {
-    await naarHome(page, vangst);
+    await naarHome(page, vangst, "start");
     const ik = vangst.find((v) => v.pad === "account/me")?.json || {};
     const mijnNaam = naamVan(ik) || naamVan(ik?.identity) || "";
     const isEigen = (p) => /guardian|ouder|parent|verzorger/i.test(String(p?.role || "")) || (mijnNaam && naamVan(p) === mijnNaam);
@@ -127,7 +140,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
     const verslag = [];
     for (const g of groepen.slice(0, 8)) {
       const voor = vangst.length;
-      if (!(await klikOpTekst(page, g.naam))) { verslag.push(`${g.naam}: niet gevonden`); await naarHome(page, vangst); continue; }
+      if (!(await klikOpTekst(page, g.naam))) { verslag.push(`${g.naam}: niet gevonden`); await naarHome(page, vangst, "na groep"); continue; }
       const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")), 25000);
       await wacht(2000);
       verslag.push(`${g.naam}: ${kwam ? items(vangst.slice(voor).find((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")).json).length + " berichten" : "geen berichten binnengekregen"}`);
@@ -144,7 +157,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
           });
         }
       }
-      await naarHome(page, vangst);
+      await naarHome(page, vangst, "na groep");
     }
 
     // 2. Chats: het tabblad Chats openen en het overzicht lezen; alleen de chats die mogen (bijvoorbeeld de kindgesprekken met de juf)
@@ -187,7 +200,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
           }
         }
         if (!kwam) verslag.push(`Chat ${i + 1}: berichten kwamen niet binnen`);
-        await naarHome(page, vangst);
+        await naarHome(page, vangst, "na chat");
         await naarChats(page, vangst);
       }
       verslag.push(`${geopend.size} chats geopend`);
