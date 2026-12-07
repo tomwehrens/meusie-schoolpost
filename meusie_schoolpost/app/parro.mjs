@@ -18,6 +18,15 @@ const tekstVan = (m) => schoon(m?.contents ?? m?.content ?? m?.text ?? m?.messag
 
 function vanger(page) {
   const vangst = [];
+  // voor het logboek: welke verzoeken Parro deed en welke mislukten (alleen het pad, geen inhoud)
+  vangst.verzoeken = [];
+  const kort = (u) => { try { const x = new URL(u); return (x.host === "rest-v2.parro.com" ? "" : x.host) + x.pathname.replace("/rest/v2/", "").replace(/\d{3,}/g, "#") + (x.search.includes("archived") ? "?archived" : ""); } catch { return "?"; } };
+  page.on("request", (q) => { if (!/talk\.parro\.com\/(assets|canvaskit|splash)|fonts|gstatic|googletag|google-analytics/.test(q.url())) vangst.verzoeken.push({ t: Date.now(), pad: kort(q.url()), soort: "verzoek" }); });
+  page.on("requestfailed", (q) => vangst.verzoeken.push({ t: Date.now(), pad: kort(q.url()), soort: "mislukt: " + (q.failure()?.errorText || "?") }));
+  page.on("console", (m) => { if (m.type() === "error") vangst.verzoeken.push({ t: Date.now(), pad: "console", soort: m.text().replace(/https?:\/\/\S+/g, "[adres]").slice(0, 160) }); });
+  page.on("pageerror", (e) => vangst.verzoeken.push({ t: Date.now(), pad: "fout", soort: String(e?.message || e).slice(0, 160) }));
+  page.on("worker", (w) => vangst.verzoeken.push({ t: Date.now(), pad: "worker " + kort(w.url()), soort: "gestart" }));
+  page.on("response", (x) => { if (x.status() >= 400) vangst.verzoeken.push({ t: Date.now(), pad: kort(x.url()), soort: "status " + x.status() }); });
   page.on("response", async (r) => {
     const u = r.url();
     if (!u.startsWith(API)) return;
@@ -67,6 +76,7 @@ async function naarChats(page, vangst) {
   // het chatoverzicht is er als Parro het ophaalt, of als de rijen al op het scherm staan
   const opties = instellingen();
   const toegestaan = (t) => opties.parro_chats_toestaan.some((w) => String(t || "").toLowerCase().includes(w));
+  const sinds = Date.now();
   for (let poging = 1; poging <= 3; poging++) {
     await wacht(1500); // eventuele schuifanimatie laten uitlopen
     await semantiekAan(page);
@@ -74,7 +84,7 @@ async function naarChats(page, vangst) {
     if (!(await klikOpTekst(page, "Chats"))) continue;
     const kwam = await wachtTot(async () =>
       vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)) ||
-      (await chatRijen(page, toegestaan)).length > 0, 15000);
+      (await chatRijen(page, toegestaan)).length > 0, poging === 3 ? 40000 : 15000);
     if (kwam) {
       await wacht(2500);
       await semantiekAan(page);
@@ -82,7 +92,8 @@ async function naarChats(page, vangst) {
     }
   }
   const k = (await knoppen(page)).map((x) => x.tekst.split("\n")[0]).filter((t) => t.length <= 20).slice(0, 15);
-  return `Chats: overzicht kwam niet binnen (knoppen op het scherm: ${k.join(", ") || "geen"})`;
+  const vz = vangst.verzoeken.filter((v) => v.t >= sinds).map((v) => `${v.pad} ${v.soort === "verzoek" ? "" : "(" + v.soort + ")"}`.trim());
+  return `Chats: overzicht kwam niet binnen (knoppen op het scherm: ${k.join(", ") || "geen"}; verzoeken sinds klik: ${vz.slice(0, 25).join(", ") || "geen"})`;
 }
 
 // de rijen in het chatoverzicht waarvan de naam mag (de naam staat in het label van de rij)

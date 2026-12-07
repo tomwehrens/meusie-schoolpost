@@ -1,3 +1,6 @@
+## 0.1.7
+- Als het chatoverzicht niet laadt, staat in het logboek welke verzoeken en foutmeldingen Parro gaf (zonder inhoud). Langer wachten bij de laatste poging.
+
 ## 0.1.6
 - Chats: na Terug even wachten tot Parro stilstaat, en de klik op Chats zo nodig opnieuw proberen.
 
