@@ -57,20 +57,30 @@ export async function semantiekAan(page) {
   return false;
 }
 
-// klik op het eerste element waarvan de tekst begint met `tekst`
-export async function klikOpTekst(page, tekst) {
-  const gelukt = await page.evaluate((t) => {
-    const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
-    const doel = norm(t);
-    const kandidaten = [...document.querySelectorAll("flt-semantics")]
-      .filter((e) => norm(e.getAttribute("aria-label") || e.textContent).startsWith(doel))
-      .sort((a, b) => (a.textContent || "").length - (b.textContent || "").length);
-    const e = kandidaten[0];
-    if (!e) return null;
+// alle knoppen die Parro op het scherm zet, met hun zichtbare tekst
+export async function knoppen(page) {
+  return page.evaluate(() => [...document.querySelectorAll("flt-semantics[role=button]")].map((e) => {
     const r = e.getBoundingClientRect();
-    return { x: r.left + Math.min(r.width / 2, 160), y: r.top + r.height / 2 };
-  }, tekst);
-  if (!gelukt) return false;
-  await page.mouse.click(gelukt.x, gelukt.y);
+    return { tekst: (e.textContent || e.getAttribute("aria-label") || "").trim(), x: r.left + Math.min(r.width / 2, 160), y: r.top + r.height / 2, top: r.top };
+  }).filter((k) => k.tekst)).catch(() => []);
+}
+
+// klik op de knop waarvan de tekst begint met `tekst` (een knop gaat voor een ander element)
+export async function klikOpTekst(page, tekst) {
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const doel = norm(tekst);
+  let k = (await knoppen(page)).find((k) => norm(k.tekst).startsWith(doel));
+  if (!k) {
+    k = await page.evaluate((d) => {
+      const n = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const e = [...document.querySelectorAll("flt-semantics")].filter((e) => n(e.getAttribute("aria-label") || e.textContent).startsWith(d))
+        .sort((a, b) => (a.textContent || "").length - (b.textContent || "").length)[0];
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return { x: r.left + Math.min(r.width / 2, 160), y: r.top + r.height / 2 };
+    }, doel).catch(() => null);
+  }
+  if (!k) return false;
+  await page.mouse.click(k.x, k.y);
   return true;
 }

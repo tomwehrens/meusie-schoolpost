@@ -1,7 +1,8 @@
 // Parro: lees de groepsberichten en het chatoverzicht, zoals de Parro-website ze zelf ophaalt.
 // De browser doet wat jij ook zou doen: Parro openen, een groep aantikken, terug. Meusie kijkt mee
 // naar wat de website binnenkrijgt en geeft alleen nieuwe berichten door.
-import { semantiekAan, klikOpTekst, wacht } from "./browser.mjs";
+import { semantiekAan, klikOpTekst, knoppen, wacht } from "./browser.mjs";
+import { log } from "./opslag.mjs";
 
 export class Uitgelogd extends Error {}
 
@@ -38,6 +39,30 @@ async function wachtTot(fn, ms) {
   return null;
 }
 
+const NIET_GROEP = /^(vorige schooljaren|absenties|privacy|markeer|parro nieuws|home|agenda|chats|instellingen|open accountoverzicht|zoeken)/i;
+async function groepenOpScherm(page) {
+  const alle = await knoppen(page);
+  const grens = alle.find((k) => /^vorige schooljaren/i.test(k.tekst))?.top ?? Infinity;
+  const uit = [];
+  for (const k of alle) {
+    const naam = k.tekst.split("\n")[0].trim();
+    if (!naam || NIET_GROEP.test(naam) || k.top >= grens || !k.tekst.includes("\n")) continue;
+    if (!uit.some((g) => g.naam === naam)) uit.push({ naam });
+  }
+  return uit;
+}
+
+// Voor het logboek op de Pi: welke gegevens kwamen er langs (alleen namen van velden, nooit de inhoud)
+function logVorm(vangst) {
+  const per = {};
+  for (const v of vangst) {
+    const pad = v.pad.replace(/\d{3,}/g, "#");
+    const it = items(v.json);
+    per[pad] = `${it.length} stuks${it[0] && typeof it[0] === "object" ? ", velden: " + Object.keys(it[0]).slice(0, 14).join(" ") : ""}`;
+  }
+  log("Parro-gegevens gezien: " + Object.entries(per).map(([p, t]) => `${p} (${t})`).join("; "));
+}
+
 async function naarHome(page, vangst) {
   const voor = vangst.length;
   await page.goto("https://talk.parro.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
@@ -69,11 +94,13 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
     const mijnNaam = naamVan(ik) || naamVan(ik?.identity) || "";
     const isEigen = (p) => /guardian|ouder|parent|verzorger/i.test(String(p?.role || "")) || (mijnNaam && naamVan(p) === mijnNaam);
 
-    // 1. Groepen: elke groep even openen (net als in de app) en de berichten lezen
-    const groepen = [];
-    for (const v of vangst.filter((v) => v.pad === "group")) for (const g of items(v.json)) {
-      const naam = g?.name ?? g?.title ?? g?.displayName;
-      if (naam && !groepen.some((x) => x.naam === naam)) groepen.push({ naam, id: idVan(g) });
+    // 1. Groepen: de knoppen onder "Groepen" op het beginscherm (naam op de eerste regel)
+    const groepen = await groepenOpScherm(page);
+    if (!groepen.length) {
+      for (const v of vangst.filter((v) => v.pad === "group" && !v.query.includes("PREVIOUS"))) for (const g of items(v.json)) {
+        const naam = g?.name ?? g?.title ?? g?.displayName ?? g?.naam;
+        if (naam && !groepen.some((x) => x.naam === naam)) groepen.push({ naam });
+      }
     }
     for (const g of groepen.slice(0, 8)) {
       const voor = vangst.length;
@@ -96,7 +123,14 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
       await naarHome(page, vangst);
     }
 
-    // 2. Chats: alleen het overzicht, en alleen de chats die mogen (bijvoorbeeld de kindgesprekken met de juf)
+    // 2. Chats: het tabblad Chats openen en het overzicht lezen; alleen de chats die mogen (bijvoorbeeld de kindgesprekken met de juf)
+    {
+      const voor = vangst.length;
+      if (await klikOpTekst(page, "Chats")) {
+        await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom"), 20000);
+        await wacht(2000);
+      }
+    }
     const toegestaan = (titel) => opties.parro_chats_toestaan.some((w) => String(titel || "").toLowerCase().includes(w));
     const chats = [];
     for (const v of vangst.filter((v) => v.pad === "chatroom" && !v.query.includes("archived"))) {
@@ -140,6 +174,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
       uit.push({ app: "parro", id: ref, soort: "chat", title: `Chat ${c.title}`.slice(0, 300), from: wie, text: tekst });
     }
 
+    logVorm(vangst);
     return { berichten: uit, groepen: groepen.length, chats: chats.filter((c) => toegestaan(c?.title)).length };
   } finally {
     await page.close().catch(() => {});
