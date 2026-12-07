@@ -16,7 +16,7 @@ export async function open(wie) {
   if (!ctx) {
     ctx = await chromium.launchPersistentContext(PROFIEL, {
       headless: true,
-      viewport: { width: 900, height: 820 },
+      viewport: { width: 560, height: 900 },
       locale: "nl-NL",
       timezoneId: "Europe/Amsterdam",
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--no-first-run"],

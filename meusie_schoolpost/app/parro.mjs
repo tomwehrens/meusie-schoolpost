@@ -114,6 +114,19 @@ async function naarHome(page, vangst, waar = "start") {
   await wacht(1500);
 }
 
+// Terug binnen Parro zelf (de knop "Terug"), zonder de pagina opnieuw te laden.
+// Lukt dat niet, dan alsnog Parro opnieuw openen.
+async function terug(page, vangst, klaar, opnieuw) {
+  for (let i = 0; i < 3; i++) {
+    if (await klaar()) return;
+    await semantiekAan(page);
+    if (!(await klikOpTekst(page, "Terug"))) break;
+    if (await wachtTot(klaar, 8000)) return;
+  }
+  log("Terug met de knop lukte niet, ik open Parro opnieuw.");
+  await opnieuw();
+}
+
 /**
  * Haalt nieuwe berichten op. `gezien(ref)` zegt of iets al eerder is doorgestuurd.
  * Geeft een lijst berichten terug in de vorm die de brievenbus van Meusie verwacht.
@@ -140,7 +153,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
     const verslag = [];
     for (const g of groepen.slice(0, 8)) {
       const voor = vangst.length;
-      if (!(await klikOpTekst(page, g.naam))) { verslag.push(`${g.naam}: niet gevonden`); await naarHome(page, vangst, "na groep"); continue; }
+      if (!(await klikOpTekst(page, g.naam))) { verslag.push(`${g.naam}: niet gevonden`); continue; }
       const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")), 25000);
       await wacht(2000);
       verslag.push(`${g.naam}: ${kwam ? items(vangst.slice(voor).find((v) => v.pad === "event" && v.query.includes("RAnnouncementEventPrimer")).json).length + " berichten" : "geen berichten binnengekregen"}`);
@@ -157,7 +170,7 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
           });
         }
       }
-      await naarHome(page, vangst, "na groep");
+      await terug(page, vangst, () => thuisKlaar(page), () => naarHome(page, vangst, "na groep"));
     }
 
     // 2. Chats: het tabblad Chats openen en het overzicht lezen; alleen de chats die mogen (bijvoorbeeld de kindgesprekken met de juf)
@@ -200,8 +213,8 @@ export async function rondeParro(ctx, opties, gezien, eersteKeer) {
           }
         }
         if (!kwam) verslag.push(`Chat ${i + 1}: berichten kwamen niet binnen`);
-        await naarHome(page, vangst, "na chat");
-        await naarChats(page, vangst);
+        await terug(page, vangst, async () => (await chatRijen(page, toegestaan)).length > 0,
+          async () => { await naarHome(page, vangst, "na chat"); await naarChats(page, vangst); });
       }
       verslag.push(`${geopend.size} chats geopend`);
     } else {

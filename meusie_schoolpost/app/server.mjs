@@ -124,7 +124,7 @@ h1{font-size:22px;margin:0}.kaart{background:#fff;border-radius:16px;padding:16p
 button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--paars);color:#fff}
 button.zacht{background:#ECEBFB;color:#2E2A8C}button:disabled{opacity:.5;cursor:default}
 .lamp{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
-#scherm{width:100%;border-radius:10px;border:1px solid #E3E5EC;cursor:crosshair;display:block}
+#scherm{width:100%;max-width:560px;border-radius:10px;border:1px solid #E3E5EC;cursor:crosshair;display:block}
 input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #D6D9E2;flex:1;min-width:180px}
 pre{white-space:pre-wrap;font-size:12px;background:var(--zacht);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin:0}
 </style></head><body><main>
@@ -211,7 +211,7 @@ http.createServer(async (req, res) => {
     }
     const b = await lijf(req);
     if (pad === "/api/klik") {
-      const v = loginPage.viewportSize() || { width: 900, height: 820 };
+      const v = loginPage.viewportSize() || { width: 560, height: 900 };
       await loginPage.mouse.click(Math.max(0, Math.min(1, +b.x)) * v.width, Math.max(0, Math.min(1, +b.y)) * v.height);
       return stuur(res, 200, { ok: true });
     }

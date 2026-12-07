@@ -1,3 +1,7 @@
+## 0.1.5
+- Terug naar het beginscherm en de chatlijst met de knop Terug in Parro zelf, in plaats van Parro opnieuw te laden.
+- Browser in telefoonformaat, net als de Parro-weergave waarmee is getest.
+
 ## 0.1.4
 - Niet meer onterecht 'uitgelogd': Parro telt als ingelogd zodra het beginscherm verschijnt, en laadt bij terugkeren echt opnieuw.
 - Als Parro niet goed laadt, staat in het logboek bij welke stap.
