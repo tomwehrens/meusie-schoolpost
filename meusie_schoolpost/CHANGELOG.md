@@ -1,3 +1,6 @@
+## 0.1.6
+- Chats: na Terug even wachten tot Parro stilstaat, en de klik op Chats zo nodig opnieuw proberen.
+
 ## 0.1.5
 - Terug naar het beginscherm en de chatlijst met de knop Terug in Parro zelf, in plaats van Parro opnieuw te laden.
 - Browser in telefoonformaat, net als de Parro-weergave waarmee is getest.

@@ -1,5 +1,5 @@
 name: Meusie Schoolpost
-version: "0.1.5"
+version: "0.1.6"
 slug: meusie_schoolpost
 description: Haalt een paar keer per dag nieuwe berichten uit Parro (en straks Isy) op voor Meusie, met een browser die ingelogd blijft.
 url: https://github.com/tomwehrens/meusie-schoolpost

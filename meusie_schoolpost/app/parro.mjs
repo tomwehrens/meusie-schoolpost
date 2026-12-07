@@ -2,7 +2,7 @@
 // De browser doet wat jij ook zou doen: Parro openen, een groep aantikken, terug. Meusie kijkt mee
 // naar wat de website binnenkrijgt en geeft alleen nieuwe berichten door.
 import { semantiekAan, klikOpTekst, knoppen, wacht } from "./browser.mjs";
-import { log } from "./opslag.mjs";
+import { log, instellingen } from "./opslag.mjs";
 
 export class Uitgelogd extends Error {}
 
@@ -64,12 +64,25 @@ function logVorm(vangst) {
 }
 
 async function naarChats(page, vangst) {
-  const voor = vangst.length;
-  if (!(await klikOpTekst(page, "Chats"))) return "Chats: knop niet gevonden";
-  const kwam = await wachtTot(async () => vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)), 30000);
-  await wacht(2000);
-  await semantiekAan(page);
-  return kwam ? "ok" : "Chats: overzicht kwam niet binnen";
+  // het chatoverzicht is er als Parro het ophaalt, of als de rijen al op het scherm staan
+  const opties = instellingen();
+  const toegestaan = (t) => opties.parro_chats_toestaan.some((w) => String(t || "").toLowerCase().includes(w));
+  for (let poging = 1; poging <= 3; poging++) {
+    await wacht(1500); // eventuele schuifanimatie laten uitlopen
+    await semantiekAan(page);
+    const voor = vangst.length;
+    if (!(await klikOpTekst(page, "Chats"))) continue;
+    const kwam = await wachtTot(async () =>
+      vangst.slice(voor).some((v) => v.pad === "chatroom" && !/archived=true/i.test(v.query)) ||
+      (await chatRijen(page, toegestaan)).length > 0, 15000);
+    if (kwam) {
+      await wacht(2500);
+      await semantiekAan(page);
+      return "ok";
+    }
+  }
+  const k = (await knoppen(page)).map((x) => x.tekst.split("\n")[0]).filter((t) => t.length <= 20).slice(0, 15);
+  return `Chats: overzicht kwam niet binnen (knoppen op het scherm: ${k.join(", ") || "geen"})`;
 }
 
 // de rijen in het chatoverzicht waarvan de naam mag (de naam staat in het label van de rij)
@@ -121,7 +134,7 @@ async function terug(page, vangst, klaar, opnieuw) {
     if (await klaar()) return;
     await semantiekAan(page);
     if (!(await klikOpTekst(page, "Terug"))) break;
-    if (await wachtTot(klaar, 8000)) return;
+    if (await wachtTot(klaar, 8000)) { await wacht(1500); return; }
   }
   log("Terug met de knop lukte niet, ik open Parro opnieuw.");
   await opnieuw();
