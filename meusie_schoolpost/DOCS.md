@@ -1,0 +1,25 @@
+# Meusie Schoolpost
+
+Deze add-on houdt een browser ingelogd bij Parro en kijkt twee keer per dag (standaard 07:15 en 17:30, met een paar minuten speling) of er nieuwe berichten zijn. Nieuwe berichten gaan naar Meusie, dat er taken, afspraken en een seintje in de briefing van maakt.
+
+## Eerste keer instellen
+
+1. Open **Instellingen** van deze add-on en vul de **Gezinscode** en het **Adres van Meusie** in. Die staan in jullie eigen aantekeningen, niet in deze repository.
+2. Start de add-on en open **Schoolpost** in de zijbalk van Home Assistant.
+3. Kies **Inloggen bij Parro**. Je ziet het inlogscherm van Parro als plaatje. Klik op een invulveld, typ in het vak eronder en druk op **Versturen**. Gebruik **Enter** om in te loggen.
+4. Kies **Klaar met inloggen**. De add-on kijkt meteen of het gelukt is.
+
+## Wat wel en niet naar Meusie gaat
+
+- Berichten in de groepen en schoolbrede berichten van de afgelopen drie weken.
+- Alleen chats waarvan de naam een woord uit **Toegestane chats** bevat (standaard: Kindgesprek). Alle andere chats, zoals die met zorg of therapie, blijven op de Pi en worden niet doorgestuurd.
+- Je eigen berichten in chats worden overgeslagen.
+- Je wachtwoord wordt niet bewaard. Alleen de ingelogde sessie staat in de map van deze add-on.
+
+## Gelezen of niet
+
+Groepsberichten worden geopend en staan daarna in Parro op gelezen. Chats worden standaard **niet** geopend: de add-on leest alleen het laatste bericht uit het overzicht, zodat je ze zelf nog als ongelezen ziet. Zet **Chats openen** aan als je de hele chat in Meusie wilt hebben.
+
+## Als Parro je uitlogt
+
+Meusie laat dan bij Koppelingen weten dat Schoolpost niet meer kan kijken. Log opnieuw in via het Schoolpost-scherm.

@@ -1,0 +1,24 @@
+configuration:
+  gezin_code:
+    name: Gezinscode
+    description: De geheime code van jullie Meusie-brievenbus. Vul hem zelf in; hij staat nergens anders.
+  brievenbus:
+    name: Adres van Meusie
+    description: Het adres van jullie Meusie-brievenbus (begint met https://). Vul het zelf in.
+  tijden:
+    name: Tijden
+    description: Wanneer de add-on kijkt (met een paar minuten speling). Twee keer per dag is genoeg.
+  parro:
+    name: Parro gebruiken
+  parro_chats_toestaan:
+    name: Toegestane chats
+    description: Alleen chats waarvan de naam een van deze woorden bevat, gaan naar Meusie. Alle andere chats blijven op de Pi.
+  parro_chats_openen:
+    name: Chats openen
+    description: "Uit (aangeraden): alleen het laatste bericht uit het overzicht, chats blijven ongelezen. Aan: de hele chat lezen, dan staat hij in Parro op gelezen."
+  isy:
+    name: Isy gebruiken
+    description: Komt in een volgende versie.
+  isy_adres:
+    name: Adres van Isy
+    description: Het Isy-adres van jullie school, zonder /login erachter.

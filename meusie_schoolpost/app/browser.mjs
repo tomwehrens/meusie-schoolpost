@@ -1,0 +1,76 @@
+// De browser die ingelogd blijft. Hij draait alleen tijdens een ronde of als je wilt inloggen,
+// zodat hij op een Pi met weinig geheugen niet de hele dag ruimte inneemt. De inlog blijft bewaard in het profiel.
+import { chromium } from "playwright";
+import { PROFIEL } from "./opslag.mjs";
+
+let ctx = null;
+let gebruiker = null; // "ronde" of "inloggen"
+let sluitTimer = null;
+
+export const bezigMet = () => gebruiker;
+
+export async function open(wie) {
+  if (gebruiker && gebruiker !== wie) throw new Error(`De browser is nu bezig (${gebruiker}). Probeer het zo opnieuw.`);
+  gebruiker = wie;
+  clearTimeout(sluitTimer);
+  if (!ctx) {
+    ctx = await chromium.launchPersistentContext(PROFIEL, {
+      headless: true,
+      viewport: { width: 900, height: 820 },
+      locale: "nl-NL",
+      timezoneId: "Europe/Amsterdam",
+      args: ["--no-sandbox", "--disable-dev-shm-usage", "--no-first-run"],
+    });
+    ctx.on("close", () => { ctx = null; });
+  }
+  return ctx;
+}
+
+export async function sluit() {
+  clearTimeout(sluitTimer);
+  gebruiker = null;
+  const c = ctx;
+  ctx = null;
+  if (c) await c.close().catch(() => {});
+}
+
+// inlogscherm: na 15 minuten zonder activiteit vanzelf dicht
+export function nogEven() {
+  clearTimeout(sluitTimer);
+  sluitTimer = setTimeout(() => { if (gebruiker === "inloggen") sluit(); }, 15 * 60000);
+}
+
+export const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Flutter-apps (zoals Parro) tekenen op een canvas. Met de toegankelijkheidslaag aan
+// zijn knoppen en teksten wel te vinden, net als voor een schermlezer.
+export async function semantiekAan(page) {
+  for (let i = 0; i < 3; i++) {
+    const n = await page.evaluate(() => {
+      const p = document.querySelector("flt-semantics-placeholder");
+      if (p) p.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      return document.querySelectorAll("flt-semantics").length;
+    }).catch(() => 0);
+    if (n > 5) return true;
+    await wacht(1500);
+  }
+  return false;
+}
+
+// klik op het eerste element waarvan de tekst begint met `tekst`
+export async function klikOpTekst(page, tekst) {
+  const gelukt = await page.evaluate((t) => {
+    const norm = (s) => (s || "").replace(/\s+/g, " ").trim().toLowerCase();
+    const doel = norm(t);
+    const kandidaten = [...document.querySelectorAll("flt-semantics")]
+      .filter((e) => norm(e.getAttribute("aria-label") || e.textContent).startsWith(doel))
+      .sort((a, b) => (a.textContent || "").length - (b.textContent || "").length);
+    const e = kandidaten[0];
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.left + Math.min(r.width / 2, 160), y: r.top + r.height / 2 };
+  }, tekst);
+  if (!gelukt) return false;
+  await page.mouse.click(gelukt.x, gelukt.y);
+  return true;
+}
