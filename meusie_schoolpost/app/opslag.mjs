@@ -6,6 +6,9 @@ const DATA = process.env.MEUSIE_DATA || "/data";
 const STAAT = `${DATA}/staat.json`;
 
 export const PROFIEL = `${DATA}/profiel`;
+// Sessiecookies (zonder einddatum) gooit Chromium weg als de browser sluit. Die bewaren we hier,
+// zodat de browser na een ronde ingelogd blijft alsof hij open was gebleven. Geen wachtwoorden.
+export const KOEKJES = `${DATA}/sessie-cookies.json`;
 
 export function instellingen() {
   let o = {};

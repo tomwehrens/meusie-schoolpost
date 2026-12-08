@@ -1,7 +1,23 @@
 // De browser die ingelogd blijft. Hij draait alleen tijdens een ronde of als je wilt inloggen,
 // zodat hij op een Pi met weinig geheugen niet de hele dag ruimte inneemt. De inlog blijft bewaard in het profiel.
+import fs from "node:fs";
 import { chromium } from "playwright";
-import { PROFIEL } from "./opslag.mjs";
+import { PROFIEL, KOEKJES } from "./opslag.mjs";
+
+// sessiecookies terugzetten die bij de vorige keer sluiten zijn bewaard
+async function zetSessieTerug(c) {
+  try {
+    const lijst = JSON.parse(fs.readFileSync(KOEKJES, "utf8"));
+    if (Array.isArray(lijst) && lijst.length) await c.addCookies(lijst);
+  } catch { /* nog niets bewaard */ }
+}
+// sessiecookies bewaren (alleen op de Pi, alleen leesbaar voor de add-on)
+async function bewaarSessie(c) {
+  try {
+    const sessie = (await c.cookies()).filter((k) => k.expires === -1);
+    fs.writeFileSync(KOEKJES, JSON.stringify(sessie), { mode: 0o600 });
+  } catch { /* browser was al dicht */ }
+}
 
 let ctx = null;
 let gebruiker = null; // "ronde" of "inloggen"
@@ -23,6 +39,7 @@ export async function open(wie) {
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--no-first-run"],
     });
     ctx.on("close", () => { ctx = null; });
+    await zetSessieTerug(ctx);
   }
   return ctx;
 }
@@ -32,7 +49,7 @@ export async function sluit() {
   gebruiker = null;
   const c = ctx;
   ctx = null;
-  if (c) await c.close().catch(() => {});
+  if (c) { await bewaarSessie(c); await c.close().catch(() => {}); }
 }
 
 // inlogscherm: na 15 minuten zonder activiteit vanzelf dicht

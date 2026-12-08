@@ -147,11 +147,20 @@ const thuisKlaar = async (page) => {
 async function naarHome(page, vangst, waar = "start") {
   const voor = vangst.length;
   const begin = Date.now();
+  let viaParnassys = 0;
   await page.goto("about:blank").catch(() => {});
   await page.goto("https://talk.parro.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
   const uitkomst = await wachtTot(async () => {
     const url = page.url();
-    if (url.includes("inloggen.parnassys.net") || url.includes("/login")) return "uit";
+    // Parro stuurt de browser soms even langs ParnasSys om stilletjes opnieuw in te loggen.
+    // Pas "uit" als daar echt een wachtwoordveld staat, of als hij er na 20 seconden nog is.
+    if (url.includes("inloggen.parnassys.net")) {
+      viaParnassys ||= Date.now();
+      const wachtwoord = await page.locator('input[type="password"]').count().catch(() => 0);
+      if (wachtwoord > 0 || Date.now() - viaParnassys > 20000) return "uit";
+      return null;
+    }
+    if (url.includes("/login")) return "uit";
     if (vangst.slice(voor).some((v) => v.pad === "account/me")) return "ok";
     if (Date.now() - begin > 4000) {
       await semantiekAan(page);

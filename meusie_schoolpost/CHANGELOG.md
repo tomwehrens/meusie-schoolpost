@@ -1,3 +1,7 @@
+## 0.3.0
+- Blijft ingelogd bij Parro, ook als de browser tussen twee rondes dicht is geweest. De inlogsessie (cookies zonder einddatum) wordt bij het sluiten op de Pi bewaard en bij het openen teruggezet. Wachtwoorden worden nog steeds niet bewaard.
+- Niet meer onterecht "uitgelogd" als Parro even langs de inlogpagina van ParnasSys gaat om stilletjes opnieuw in te loggen. Alleen bij een echt wachtwoordveld volgt de melding.
+
 ## 0.2.0
 - Nieuwere browser (Chromium 159 in plaats van 131), en de volledige browser in plaats van de uitgeklede versie. Bedoeld om de chats in Parro te laten laden.
 
