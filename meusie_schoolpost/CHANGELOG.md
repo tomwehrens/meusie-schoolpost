@@ -1,3 +1,6 @@
+## 0.4.1
+- Nieuwe knop "Isy-nieuws opnieuw laten lezen": stuurt het nieuws van de afgelopen 14 dagen nog een keer naar Meusie. Vragen die nog openstaan over die berichten worden vervangen; wat al in de agenda of op de takenlijst staat, blijft staan.
+
 ## 0.4.0
 - Isy erbij (school van Suus): nieuws, chats en oudergesprekken.
   - Nieuws: tekst en bijlagen (pdf en plaatjes, tot 8 MB per bestand) gaan naar Meusie, dat ze leest en voorstelt wat in de agenda of op de takenlijst moet. Andere bestanden (zoals Word) blijven in Isy; Meusie hoort wel dat ze er zijn.

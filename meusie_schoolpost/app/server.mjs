@@ -57,14 +57,17 @@ export async function ronde(waarom) {
         const r = await rondeIsy(ctx, o, (ref) => !!s.gezien[ref], eersteKeer);
         for (const ref of r.overslaan) s.gezien[ref] = Date.now();
         let doorgestuurd = 0;
+        const opnieuw = new Set(s.opnieuw || []);
         for (const b of r.berichten) {
           const { extraGezien, ...body } = b;
+          if (opnieuw.has(b.id)) body.opnieuw = true; // Meusie leest hem opnieuw en vervangt de oude vragen
           await naarMeusie(body);
           for (const ref of [b.id, ...(extraGezien || [])]) s.gezien[ref] = Date.now();
           bewaar();
           doorgestuurd++;
           await wacht(400);
         }
+        s.opnieuw = [];
         s.bronnen.isy = { ok: true, tijd: Date.now(), bericht: `${r.verslag.join(", ")}. ${doorgestuurd === 0 ? "Niets nieuws doorgestuurd." : doorgestuurd + " doorgestuurd naar Meusie."}` };
         resultaat.delen.push(`Isy: ${doorgestuurd === 0 ? "niets nieuws" : doorgestuurd === 1 ? "1 nieuw bericht" : doorgestuurd + " nieuwe berichten"}`);
         resultaat.nieuw += doorgestuurd;
@@ -185,11 +188,16 @@ async function status() {
     lamp('Isy', s.bronnen.isy, s.isyAan ? 'Nog niet gebruikt.' : 'Staat uit. Zet Isy aan bij Instellingen van deze add-on.') +
     (s.laatste ? '<span class="klein">Laatste ronde: ' + new Date(s.laatste.eind || s.laatste.start).toLocaleString('nl-NL') + ' · ' + esc((s.laatste.delen || []).join(', ')) + '</span>' : '') +
     '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
-    '<div class="rij"><button ' + (s.bezig ? 'disabled' : '') + ' onclick="ronde()">' + (s.bezig === 'ronde' ? 'Bezig met kijken…' : 'Nu kijken') + '</button></div>';
+    '<div class="rij"><button ' + (s.bezig ? 'disabled' : '') + ' onclick="ronde()">' + (s.bezig === 'ronde' ? 'Bezig met kijken…' : 'Nu kijken') + '</button>' +
+    (s.isyAan ? '<button class="zacht" ' + (s.bezig ? 'disabled' : '') + ' onclick="opnieuw()">Isy-nieuws opnieuw laten lezen</button>' : '') + '</div>';
   document.getElementById('log').textContent = s.log.slice(-40).join('\\n');
 }
 const esc = (t) => String(t || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 async function ronde() { await api('ronde', {}); setTimeout(status, 500); }
+async function opnieuw() {
+  if (!confirm('Het Isy-nieuws van de afgelopen 14 dagen nog een keer naar Meusie sturen? Vragen die nog openstaan over die berichten worden vervangen; wat al in de agenda of op de takenlijst staat, blijft staan.')) return;
+  const r = await api('opnieuw', {}); if (!r.ok) return alert(r.fout); setTimeout(status, 500);
+}
 async function inloggen(bron) {
   const r = await api('inloggen', { bron }); if (!r.ok) return alert(r.fout);
   document.getElementById('venster').style.display = 'flex'; ververs();
@@ -221,6 +229,18 @@ http.createServer(async (req, res) => {
       if (bezigMet()) return stuur(res, 200, { ok: false, fout: "Even geduld, de browser is bezig." });
       ronde("met de hand").catch(() => {});
       return stuur(res, 200, { ok: true });
+    }
+    if (pad === "/api/opnieuw") {
+      // Isy-nieuws van de laatste 14 dagen nog een keer naar Meusie sturen (bijvoorbeeld als Meusie slimmer is geworden)
+      if (bezigMet()) return stuur(res, 200, { ok: false, fout: "Even geduld, de browser is bezig." });
+      const s = lees(), grens = Date.now() - 14 * 864e5;
+      const refs = Object.entries(s.gezien).filter(([k, t]) => k.startsWith("isy:nieuws:") && t >= grens).map(([k]) => k);
+      for (const k of refs) delete s.gezien[k];
+      s.opnieuw = refs;
+      bewaar();
+      log(`Isy-nieuws opnieuw laten lezen: ${refs.length} berichten.`);
+      ronde("opnieuw lezen").catch(() => {});
+      return stuur(res, 200, { ok: true, aantal: refs.length });
     }
     if (pad === "/api/inloggen") {
       const { bron } = await lijf(req);
