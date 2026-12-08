@@ -4,6 +4,7 @@ import http from "node:http";
 import { instellingen, lees, bewaar, log } from "./opslag.mjs";
 import { open, sluit, bezigMet, nogEven, wacht } from "./browser.mjs";
 import { rondeParro, Uitgelogd } from "./parro.mjs";
+import { rondeIsy } from "./isy.mjs";
 
 const POORT = 8099;
 const HA_INGRESS = ["172.30.32.2", "::ffff:172.30.32.2"];
@@ -50,7 +51,31 @@ export async function ronde(waarom) {
         log(`Parro mislukt: ${e.message}`);
       }
     }
-    if (o.isy) resultaat.delen.push("Isy: komt in een volgende versie");
+    if (o.isy) {
+      try {
+        const eersteKeer = !Object.keys(s.gezien).some((k) => k.startsWith("isy:"));
+        const r = await rondeIsy(ctx, o, (ref) => !!s.gezien[ref], eersteKeer);
+        for (const ref of r.overslaan) s.gezien[ref] = Date.now();
+        let doorgestuurd = 0;
+        for (const b of r.berichten) {
+          const { extraGezien, ...body } = b;
+          await naarMeusie(body);
+          for (const ref of [b.id, ...(extraGezien || [])]) s.gezien[ref] = Date.now();
+          bewaar();
+          doorgestuurd++;
+          await wacht(400);
+        }
+        s.bronnen.isy = { ok: true, tijd: Date.now(), bericht: `${r.verslag.join(", ")}. ${doorgestuurd === 0 ? "Niets nieuws doorgestuurd." : doorgestuurd + " doorgestuurd naar Meusie."}` };
+        resultaat.delen.push(`Isy: ${doorgestuurd === 0 ? "niets nieuws" : doorgestuurd === 1 ? "1 nieuw bericht" : doorgestuurd + " nieuwe berichten"}`);
+        resultaat.nieuw += doorgestuurd;
+      } catch (e) {
+        resultaat.ok = false;
+        const uit = e instanceof Uitgelogd;
+        s.bronnen.isy = { ok: false, uitgelogd: uit, tijd: Date.now(), bericht: e.message };
+        resultaat.delen.push(uit ? "Isy: uitgelogd, log opnieuw in via Home Assistant > Schoolpost" : `Isy: ${e.message}`);
+        log(`Isy mislukt: ${e.message}`);
+      }
+    }
   } catch (e) {
     resultaat.ok = false;
     resultaat.delen.push(e.message);
@@ -100,10 +125,11 @@ let loginPage = null;
 const SITES = { parro: "https://talk.parro.com/", isy: () => instellingen().isy_adres + "/login" };
 
 async function startInloggen(bron) {
+  const url = typeof SITES[bron] === "function" ? SITES[bron]() : SITES[bron];
+  if (bron === "isy" && !/^https:\/\/[a-z0-9-]+\.isy-school\.nl\/login$/i.test(url)) throw new Error("Vul eerst bij Instellingen van deze add-on het adres van Isy in, bijvoorbeeld https://bsdeschatgraver.isy-school.nl");
   const ctx = await open("inloggen");
   nogEven();
   if (!loginPage || loginPage.isClosed()) loginPage = await ctx.newPage();
-  const url = typeof SITES[bron] === "function" ? SITES[bron]() : SITES[bron];
   await loginPage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
   await wacht(2500);
 }
@@ -129,12 +155,12 @@ input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #D6D9E2
 pre{white-space:pre-wrap;font-size:12px;background:var(--zacht);border-radius:10px;padding:10px;max-height:260px;overflow:auto;margin:0}
 </style></head><body><main>
 <h1>Meusie Schoolpost</h1>
-<p class="klein" style="margin:0">Deze browser blijft ingelogd bij Parro en kijkt een paar keer per dag of er iets nieuws is. Nieuwe berichten gaan naar Meusie. Je wachtwoord wordt nergens opgeslagen.</p>
+<p class="klein" style="margin:0">Deze browser blijft ingelogd bij Parro en Isy en kijkt een paar keer per dag of er iets nieuws is. Nieuwe berichten gaan naar Meusie. Je wachtwoord wordt nergens opgeslagen.</p>
 <section class="kaart" id="status">Laden…</section>
 <section class="kaart" id="login">
   <b>Inloggen</b>
   <span class="klein">Log hier één keer zelf in. Daarna blijft de browser ingelogd, ook na een herstart.</span>
-  <div class="rij"><button onclick="inloggen('parro')">Inloggen bij Parro</button></div>
+  <div class="rij"><button onclick="inloggen('parro')">Inloggen bij Parro</button><button onclick="inloggen('isy')">Inloggen bij Isy</button></div>
   <div id="venster" style="display:none;flex-direction:column;gap:10px">
     <span class="klein">Klik in het plaatje op een invulveld, typ dan hieronder en druk op Versturen. Je wachtwoord wordt niet bewaard; alleen de ingelogde sessie blijft staan.</span>
     <img id="scherm" alt="Scherm van de browser" onclick="klik(event)">
@@ -152,11 +178,11 @@ const api = (p, body) => fetch(basis + '/api/' + p, { method: body ? 'POST' : 'G
 let timer = null;
 async function status() {
   const s = await api('status');
-  const p = s.bronnen.parro;
-  const kleur = !p ? '#C8CCD6' : p.ok ? '#3CB98A' : '#F0A020';
+  const lamp = (naam, p, uit) => '<div class="rij"><span class="lamp" style="background:' + (!p ? '#C8CCD6' : p.ok ? '#3CB98A' : '#F0A020') + '"></span><span><b>' + naam + '</b> · ' + (p ? esc(p.bericht) : uit) + '</span></div>';
   document.getElementById('status').innerHTML =
     '<b>Status</b>' +
-    '<div class="rij"><span class="lamp" style="background:' + kleur + '"></span><span><b>Parro</b> · ' + (p ? esc(p.bericht) : 'Nog niet gebruikt.') + '</span></div>' +
+    lamp('Parro', s.bronnen.parro, 'Nog niet gebruikt.') +
+    lamp('Isy', s.bronnen.isy, s.isyAan ? 'Nog niet gebruikt.' : 'Staat uit. Zet Isy aan bij Instellingen van deze add-on.') +
     (s.laatste ? '<span class="klein">Laatste ronde: ' + new Date(s.laatste.eind || s.laatste.start).toLocaleString('nl-NL') + ' · ' + esc((s.laatste.delen || []).join(', ')) + '</span>' : '') +
     '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
     '<div class="rij"><button ' + (s.bezig ? 'disabled' : '') + ' onclick="ronde()">' + (s.bezig === 'ronde' ? 'Bezig met kijken…' : 'Nu kijken') + '</button></div>';
@@ -188,7 +214,7 @@ http.createServer(async (req, res) => {
     if (!pad.startsWith("/api/")) return stuur(res, 200, PAGINA, "text/html; charset=utf-8");
     if (pad === "/api/status") {
       const s = lees(), o = instellingen();
-      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus) });
+      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus), isyAan: o.isy && !!o.isy_adres });
     }
     if (req.method !== "POST" && pad !== "/api/scherm") return stuur(res, 405, { ok: false });
     if (pad === "/api/ronde") {

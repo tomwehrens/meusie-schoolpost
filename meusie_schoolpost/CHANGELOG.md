@@ -1,3 +1,11 @@
+## 0.4.0
+- Isy erbij (school van Suus): nieuws, chats en oudergesprekken.
+  - Nieuws: tekst en bijlagen (pdf en plaatjes, tot 8 MB per bestand) gaan naar Meusie, dat ze leest en voorstelt wat in de agenda of op de takenlijst moet. Andere bestanden (zoals Word) blijven in Isy; Meusie hoort wel dat ze er zijn.
+  - Chats: elke chat wordt één keer geopend (staat daarna in Isy op gelezen). Nieuwe berichten van school gaan per chat gebundeld naar Meusie; je eigen berichten niet.
+  - Oudergesprekken: als er iets gepland of veranderd is.
+  - De eerste keer alleen wat in de afgelopen 7 dagen is geplaatst.
+- Nieuwe knop "Inloggen bij Isy" in het Schoolpost-scherm, en een eigen statuslampje voor Isy.
+
 ## 0.3.0
 - Blijft ingelogd bij Parro, ook als de browser tussen twee rondes dicht is geweest. De inlogsessie (cookies zonder einddatum) wordt bij het sluiten op de Pi bewaard en bij het openen teruggezet. Wachtwoorden worden nog steeds niet bewaard.
 - Niet meer onterecht "uitgelogd" als Parro even langs de inlogpagina van ParnasSys gaat om stilletjes opnieuw in te loggen. Alleen bij een echt wachtwoordveld volgt de melding.
