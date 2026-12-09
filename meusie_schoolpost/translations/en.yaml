@@ -8,6 +8,9 @@ configuration:
   tijden:
     name: Tijden
     description: Wanneer de add-on kijkt (met een paar minuten speling). Twee keer per dag is genoeg.
+  wakker_tijden:
+    name: Nachtcontrole
+    description: "Wanneer de add-on 's nachts heel even Parro en Isy opent, zodat de inlog niet verloopt. Er wordt dan niets gelezen of doorgestuurd. Haal de tijd weg om dit uit te zetten."
   parro:
     name: Parro gebruiken
   parro_chats_toestaan:

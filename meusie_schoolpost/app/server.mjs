@@ -3,8 +3,8 @@
 import http from "node:http";
 import { instellingen, lees, bewaar, log } from "./opslag.mjs";
 import { open, sluit, bezigMet, nogEven, wacht } from "./browser.mjs";
-import { rondeParro, Uitgelogd } from "./parro.mjs";
-import { rondeIsy } from "./isy.mjs";
+import { rondeParro, wakkerParro, Uitgelogd } from "./parro.mjs";
+import { rondeIsy, wakkerIsy } from "./isy.mjs";
 
 const POORT = 8099;
 const HA_INGRESS = ["172.30.32.2", "::ffff:172.30.32.2"];
@@ -94,6 +94,46 @@ export async function ronde(waarom) {
   return resultaat;
 }
 
+/* ---------- nachtcontrole: alleen even laten zien dat we er nog zijn ---------- */
+// Parro en Isy sluiten de inlog na een lange stilte (de nacht van 17:30 tot 7:15 is te lang).
+// Hier wordt alleen een beginpagina geopend: niets gelezen, niets aangetikt, niets naar Meusie
+// behalve een melding als de inlog toch al weg blijkt te zijn.
+export async function wakker(waarom) {
+  const o = instellingen();
+  const s = lees();
+  const fout = [];
+  log(`Nachtcontrole gestart (${waarom}).`);
+  try {
+    const ctx = await open("ronde");
+    if (o.parro) {
+      try { await wakkerParro(ctx); }
+      catch (e) {
+        const uit = e instanceof Uitgelogd;
+        if (uit) s.bronnen.parro = { ok: false, uitgelogd: true, tijd: Date.now(), bericht: e.message };
+        fout.push(uit ? "Parro: uitgelogd, log opnieuw in via Home Assistant > Schoolpost" : `Parro: ${e.message}`);
+      }
+    }
+    if (o.isy) {
+      try { await wakkerIsy(ctx, o); }
+      catch (e) {
+        const uit = e instanceof Uitgelogd;
+        if (uit) s.bronnen.isy = { ok: false, uitgelogd: true, tijd: Date.now(), bericht: e.message };
+        fout.push(uit ? "Isy: uitgelogd, log opnieuw in via Home Assistant > Schoolpost" : `Isy: ${e.message}`);
+      }
+    }
+  } catch (e) {
+    fout.push(e.message);
+  } finally {
+    if (bezigMet() === "ronde") await sluit();
+  }
+  s.wakker = { tijd: Date.now(), ok: !fout.length };
+  log(`Nachtcontrole klaar: ${fout.length ? fout.join(" | ") : "nog ingelogd"}`);
+  bewaar();
+  // alleen als de inlog al weg is, hoort Meusie het (dan zie je het 's ochtends meteen)
+  const uitgelogd = fout.filter((f) => f.includes("uitgelogd"));
+  if (uitgelogd.length) await naarMeusie({ type: "status", bron: "schoolpost", ok: false, aantal: 0, bericht: uitgelogd.join(". ") + "." }).catch((e) => log(`Status naar Meusie lukte niet: ${e.message}`));
+}
+
 /* ---------- planner: op de ingestelde tijden, met een paar minuten speling ---------- */
 const nu = () => {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Amsterdam", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
@@ -119,6 +159,16 @@ setInterval(async () => {
       for (const k of Object.keys(s.gedaan)) if (!k.startsWith(datum)) delete s.gedaan[k];
       bewaar();
       await ronde(`gepland, ${t}`).catch(() => {});
+    }
+  }
+  for (const t of o.wakker) {
+    const [hh, mm] = t.split(":").map(Number);
+    const doel = hh * 60 + mm + speling(datum, t);
+    const sleutel = `${datum} wakker ${t}`;
+    if (min >= doel && min < doel + 60 && !s.gedaan[sleutel] && !bezigMet()) {
+      s.gedaan[sleutel] = Date.now();
+      bewaar();
+      await wakker(`gepland, ${t}`).catch(() => {});
     }
   }
 }, 30000);
@@ -187,7 +237,7 @@ async function status() {
     lamp('Parro', s.bronnen.parro, 'Nog niet gebruikt.') +
     lamp('Isy', s.bronnen.isy, s.isyAan ? 'Nog niet gebruikt.' : 'Staat uit. Zet Isy aan bij Instellingen van deze add-on.') +
     (s.laatste ? '<span class="klein">Laatste ronde: ' + new Date(s.laatste.eind || s.laatste.start).toLocaleString('nl-NL') + ' · ' + esc((s.laatste.delen || []).join(', ')) + '</span>' : '') +
-    '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
+    '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.wakker && s.wakker.length ? 'Nachtcontrole om ' + s.wakker.join(' en ') + ': alleen kijken of de inlog er nog is' + (s.wakkerLaatst ? ' (laatst: ' + new Date(s.wakkerLaatst.tijd).toLocaleString('nl-NL') + ', ' + (s.wakkerLaatst.ok ? 'nog ingelogd' : 'niet gelukt') + ')' : '') + '. ' : '') + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
     '<div class="rij"><button ' + (s.bezig ? 'disabled' : '') + ' onclick="ronde()">' + (s.bezig === 'ronde' ? 'Bezig met kijken…' : 'Nu kijken') + '</button>' +
     (s.isyAan ? '<button class="zacht" ' + (s.bezig ? 'disabled' : '') + ' onclick="opnieuw()">Isy-nieuws opnieuw laten lezen</button>' : '') + '</div>';
   document.getElementById('log').textContent = s.log.slice(-40).join('\\n');
@@ -222,7 +272,7 @@ http.createServer(async (req, res) => {
     if (!pad.startsWith("/api/")) return stuur(res, 200, PAGINA, "text/html; charset=utf-8");
     if (pad === "/api/status") {
       const s = lees(), o = instellingen();
-      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus), isyAan: o.isy && !!o.isy_adres });
+      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, wakker: o.wakker, wakkerLaatst: s.wakker || null, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus), isyAan: o.isy && !!o.isy_adres });
     }
     if (req.method !== "POST" && pad !== "/api/scherm") return stuur(res, 405, { ok: false });
     if (pad === "/api/ronde") {
@@ -277,6 +327,6 @@ http.createServer(async (req, res) => {
     log(`Fout: ${e.message}`);
     return stuur(res, 500, { ok: false, fout: e.message });
   }
-}).listen(POORT, () => log(`Meusie Schoolpost staat klaar. Vaste tijden: ${instellingen().tijden.join(", ")}.`));
+}).listen(POORT, () => log(`Meusie Schoolpost staat klaar. Vaste tijden: ${instellingen().tijden.join(", ")}. Nachtcontrole: ${instellingen().wakker.join(", ") || "uit"}.`));
 
 process.on("SIGTERM", async () => { await sluit(); process.exit(0); });

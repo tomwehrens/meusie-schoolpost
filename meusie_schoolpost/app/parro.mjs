@@ -197,6 +197,14 @@ async function terug(page, vangst, klaar, opnieuw) {
  * Haalt nieuwe berichten op. `gezien(ref)` zegt of iets al eerder is doorgestuurd.
  * Geeft een lijst berichten terug in de vorm die de brievenbus van Meusie verwacht.
  */
+// Nachtcontrole: alleen het beginscherm openen, zodat Parro ziet dat we er nog zijn.
+// Er wordt niets gelezen, geen chat geopend en niets doorgestuurd.
+export async function wakkerParro(ctx) {
+  const page = await ctx.newPage();
+  const vangst = vanger(page);
+  try { await naarHome(page, vangst, "nachtcontrole"); } finally { await page.close().catch(() => {}); }
+}
+
 export async function rondeParro(ctx, opties, gezien, eersteKeer) {
   const page = await ctx.newPage();
   await page.addInitScript(DIAG);

@@ -17,6 +17,8 @@ export function instellingen() {
     gezin_code: String(o.gezin_code || "").trim(),
     brievenbus: String(o.brievenbus || "").trim(),
     tijden: Array.isArray(o.tijden) && o.tijden.length ? o.tijden : ["07:15", "17:30"],
+    // korte nachtcontrole zodat Parro en Isy de inlog niet sluiten (er wordt niets gelezen)
+    wakker: Array.isArray(o.wakker_tijden) ? o.wakker_tijden.filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) : ["00:30"],
     parro: o.parro !== false,
     parro_chats_toestaan: Array.isArray(o.parro_chats_toestaan) ? o.parro_chats_toestaan.map((s) => String(s).toLowerCase().trim()).filter(Boolean) : ["kindgesprek"],
     parro_chats_openen: o.parro_chats_openen === true,

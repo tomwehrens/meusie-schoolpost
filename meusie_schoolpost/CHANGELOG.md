@@ -1,3 +1,7 @@
+## 0.5.0
+- Nachtcontrole om 00:30: de browser opent heel even het beginscherm van Parro en de nieuwspagina van Isy, zodat ze de inlog niet sluiten. De nacht van 17:30 tot 7:15 bleek te lang: na ongeveer 8 tot 12 uur stilte loggen ze je uit. Er wordt dan niets gelezen, niets aangetikt en niets naar Meusie gestuurd; alleen als de inlog al weg blijkt, hoort Meusie dat meteen.
+- De tijd is aan te passen of weg te halen bij Instellingen van deze add-on (Nachtcontrole).
+
 ## 0.4.1
 - Nieuwe knop "Isy-nieuws opnieuw laten lezen": stuurt het nieuws van de afgelopen 14 dagen nog een keer naar Meusie. Vragen die nog openstaan over die berichten worden vervangen; wat al in de agenda of op de takenlijst staat, blijft staan.
 

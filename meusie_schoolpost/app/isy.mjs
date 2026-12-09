@@ -171,6 +171,14 @@ async function oudergesprekken(page, basis, gezien, uit, verslag) {
  * Haalt nieuwe dingen uit Isy. `gezien(ref)` zegt of iets al eerder is doorgestuurd.
  * Geeft { berichten, overslaan } terug: berichten gaan naar de brievenbus, overslaan wordt alleen als gezien bewaard.
  */
+// Nachtcontrole: alleen een pagina openen, zodat Isy ziet dat we er nog zijn. Er wordt niets aangetikt of gelezen.
+export async function wakkerIsy(ctx, opties) {
+  const basis = opties.isy_adres;
+  if (!/^https:\/\/[a-z0-9-]+\.isy-school\.nl$/i.test(basis)) return;
+  const page = await ctx.newPage();
+  try { await openPagina(page, basis, "/nieuws"); } finally { await page.close().catch(() => {}); }
+}
+
 export async function rondeIsy(ctx, opties, gezien, eersteKeer) {
   const basis = opties.isy_adres;
   if (!/^https:\/\/[a-z0-9-]+\.isy-school\.nl$/i.test(basis)) throw new Error("Vul bij de instellingen het adres van Isy in, bijvoorbeeld https://bsdeschatgraver.isy-school.nl");
