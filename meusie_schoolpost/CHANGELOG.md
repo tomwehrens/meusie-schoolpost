@@ -1,3 +1,6 @@
+## 0.5.1
+- Nachtcontrole standaard om 21:00, 00:30 en 04:00. Parro bleek de inlog al na 6 à 7 uur zonder bezoek te sluiten; één controle om 00:30 was te laat. Heb je de add-on al, pas dan de tijden aan bij Instellingen (Nachtcontrole); bestaande instellingen veranderen niet vanzelf.
+
 ## 0.5.0
 - Nachtcontrole om 00:30: de browser opent heel even het beginscherm van Parro en de nieuwspagina van Isy, zodat ze de inlog niet sluiten. De nacht van 17:30 tot 7:15 bleek te lang: na ongeveer 8 tot 12 uur stilte loggen ze je uit. Er wordt dan niets gelezen, niets aangetikt en niets naar Meusie gestuurd; alleen als de inlog al weg blijkt, hoort Meusie dat meteen.
 - De tijd is aan te passen of weg te halen bij Instellingen van deze add-on (Nachtcontrole).

@@ -2,7 +2,7 @@
 
 Deze add-on houdt een browser ingelogd bij Parro en Isy en kijkt twee keer per dag (standaard 07:15 en 17:30, met een paar minuten speling) of er nieuwe berichten zijn. Nieuwe berichten gaan naar Meusie, dat er taken, afspraken en een seintje in de briefing van maakt.
 
-Om 00:30 doet de add-on ook een korte nachtcontrole: hij opent alleen even het beginscherm van Parro en de nieuwspagina van Isy, zodat ze de inlog niet sluiten na de lange nacht. Er wordt dan niets gelezen of doorgestuurd. Je kunt de tijd aanpassen of weghalen bij Instellingen (Nachtcontrole).
+Om 21:00, 00:30 en 04:00 doet de add-on ook een korte nachtcontrole: hij opent alleen even het beginscherm van Parro en de nieuwspagina van Isy, zodat ze de inlog niet sluiten na de lange nacht. Parro logt je na zo'n 6 à 7 uur zonder bezoek uit; zo zit er nooit meer dan ongeveer 3,5 uur tussen. Er wordt dan niets gelezen of doorgestuurd. Je kunt de tijd aanpassen of weghalen bij Instellingen (Nachtcontrole).
 
 ## Eerste keer instellen
 
