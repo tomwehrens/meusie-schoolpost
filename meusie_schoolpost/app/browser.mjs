@@ -1,5 +1,7 @@
-// De browser die ingelogd blijft. Hij draait alleen tijdens een ronde of als je wilt inloggen,
+// De browser die ingelogd blijft. Zonder "open houden" draait hij alleen tijdens een ronde of als je wilt inloggen,
 // zodat hij op een Pi met weinig geheugen niet de hele dag ruimte inneemt. De inlog blijft bewaard in het profiel.
+// Met "open houden" blijft er tussen de rondes één pagina openstaan (Parro), zoals de app op je telefoon,
+// zodat die zijn inlog zelf kan vernieuwen.
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { PROFIEL, KOEKJES } from "./opslag.mjs";
@@ -22,13 +24,13 @@ async function bewaarSessie(c) {
 let ctx = null;
 let gebruiker = null; // "ronde" of "inloggen"
 let sluitTimer = null;
+let wachtUrl = null;  // pagina die tussen de rondes open blijft (of null)
+let wachtPage = null;
 
 export const bezigMet = () => gebruiker;
+export const openGehouden = () => !!(wachtPage && !wachtPage.isClosed());
 
-export async function open(wie) {
-  if (gebruiker && gebruiker !== wie) throw new Error(`De browser is nu bezig (${gebruiker}). Probeer het zo opnieuw.`);
-  gebruiker = wie;
-  clearTimeout(sluitTimer);
+async function start() {
   if (!ctx) {
     ctx = await chromium.launchPersistentContext(PROFIEL, {
       headless: true,
@@ -38,19 +40,69 @@ export async function open(wie) {
       timezoneId: "Europe/Amsterdam",
       args: ["--no-sandbox", "--disable-dev-shm-usage", "--no-first-run"],
     });
-    ctx.on("close", () => { ctx = null; });
+    ctx.on("close", () => { ctx = null; wachtPage = null; });
     await zetSessieTerug(ctx);
   }
   return ctx;
 }
 
+export async function open(wie) {
+  if (gebruiker && gebruiker !== wie) throw new Error(`De browser is nu bezig (${gebruiker}). Probeer het zo opnieuw.`);
+  gebruiker = wie;
+  clearTimeout(sluitTimer);
+  return start();
+}
+
+// de pagina die open blijft: (opnieuw) openen als hij er niet (meer) is
+async function zorgWachtpost() {
+  if (!wachtUrl || gebruiker) return;
+  try {
+    const c = await start();
+    if (!wachtPage || wachtPage.isClosed()) {
+      wachtPage = await c.newPage();
+      await wachtPage.goto(wachtUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
+    }
+  } catch { /* lukt het niet, dan bij de volgende controle opnieuw */ }
+}
+
+// url: welke pagina open blijft; null zet het uit
+export async function houdOpen(url) {
+  wachtUrl = url || null;
+  if (wachtUrl) return zorgWachtpost();
+  if (wachtPage) { await wachtPage.close().catch(() => {}); wachtPage = null; }
+  if (!gebruiker && ctx) await afsluiten();
+}
+
+// klaar met een ronde of het inlogscherm
 export async function sluit() {
+  clearTimeout(sluitTimer);
+  gebruiker = null;
+  if (wachtUrl && ctx) {
+    // alleen de pagina's van de ronde dicht; de open pagina blijft staan
+    await bewaarSessie(ctx);
+    for (const p of ctx.pages()) if (p !== wachtPage) await p.close().catch(() => {});
+    await zorgWachtpost();
+    return;
+  }
+  await afsluiten();
+}
+
+// helemaal dicht (bij stoppen van de add-on, of als open houden uit staat)
+export async function afsluiten() {
   clearTimeout(sluitTimer);
   gebruiker = null;
   const c = ctx;
   ctx = null;
+  wachtPage = null;
   if (c) { await bewaarSessie(c); await c.close().catch(() => {}); }
 }
+
+// elk half uur: sessie bewaren (voor als de add-on herstart) en de open pagina terugzetten als hij weg is
+setInterval(async () => {
+  if (!wachtUrl || gebruiker) return;
+  if (ctx) await bewaarSessie(ctx);
+  await zorgWachtpost();
+}, 30 * 60000);
 
 // inlogscherm: na 15 minuten zonder activiteit vanzelf dicht
 export function nogEven() {

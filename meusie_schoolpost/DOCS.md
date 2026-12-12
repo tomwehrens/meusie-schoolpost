@@ -18,6 +18,7 @@ Om 21:00, 00:30 en 04:00 doet de add-on ook een korte nachtcontrole: hij opent a
 - Alleen chats waarvan de naam een woord uit **Toegestane chats** bevat (standaard: Kindgesprek). Alle andere chats, zoals die met zorg of therapie, blijven op de Pi en worden niet doorgestuurd.
 - Je eigen berichten in chats worden overgeslagen.
 - Je wachtwoord wordt niet bewaard. Alleen de ingelogde sessie staat in de map van deze add-on.
+- Parro blijft tussen de rondes open staan in de browser (zoals de app op je telefoon), zodat Parro de inlog zelf kan vernieuwen. Er wordt dan niets gelezen; dat gebeurt alleen op de vaste tijden. Uitzetten kan bij Instellingen (Parro open laten staan).
 
 ## Isy
 

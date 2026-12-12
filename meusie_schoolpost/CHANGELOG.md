@@ -1,3 +1,8 @@
+## 0.6.0
+- Parro blijft tussen de rondes open staan in de browser, zoals de app op je telefoon. Parro sloot de inlog na ongeveer 8 uur, ook met controles tussendoor; een open pagina kan de inlog zelf vernieuwen. Er wordt tussendoor niets gelezen of doorgestuurd.
+- Elk half uur wordt de inlog op de Pi bewaard, zodat een herstart van de add-on hem niet kost.
+- Uitzetten kan bij Instellingen (Parro open laten staan).
+
 ## 0.5.1
 - Nachtcontrole standaard om 21:00, 00:30 en 04:00. Parro bleek de inlog al na 6 à 7 uur zonder bezoek te sluiten; één controle om 00:30 was te laat. Heb je de add-on al, pas dan de tijden aan bij Instellingen (Nachtcontrole); bestaande instellingen veranderen niet vanzelf.
 

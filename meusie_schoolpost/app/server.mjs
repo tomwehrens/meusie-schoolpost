@@ -2,7 +2,7 @@
 // Het scherm is alleen bereikbaar via Home Assistant zelf (ingress); er staat geen poort open naar buiten.
 import http from "node:http";
 import { instellingen, lees, bewaar, log } from "./opslag.mjs";
-import { open, sluit, bezigMet, nogEven, wacht } from "./browser.mjs";
+import { open, sluit, afsluiten, houdOpen, openGehouden, bezigMet, nogEven, wacht } from "./browser.mjs";
 import { rondeParro, wakkerParro, Uitgelogd } from "./parro.mjs";
 import { rondeIsy, wakkerIsy } from "./isy.mjs";
 
@@ -237,7 +237,7 @@ async function status() {
     lamp('Parro', s.bronnen.parro, 'Nog niet gebruikt.') +
     lamp('Isy', s.bronnen.isy, s.isyAan ? 'Nog niet gebruikt.' : 'Staat uit. Zet Isy aan bij Instellingen van deze add-on.') +
     (s.laatste ? '<span class="klein">Laatste ronde: ' + new Date(s.laatste.eind || s.laatste.start).toLocaleString('nl-NL') + ' · ' + esc((s.laatste.delen || []).join(', ')) + '</span>' : '') +
-    '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.wakker && s.wakker.length ? 'Nachtcontrole om ' + s.wakker.join(' en ') + ': alleen kijken of de inlog er nog is' + (s.wakkerLaatst ? ' (laatst: ' + new Date(s.wakkerLaatst.tijd).toLocaleString('nl-NL') + ', ' + (s.wakkerLaatst.ok ? 'nog ingelogd' : 'niet gelukt') + ')' : '') + '. ' : '') + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
+    '<span class="klein">Vaste tijden: ' + s.tijden.join(' en ') + ' (met een paar minuten speling). ' + (s.parroOpen ? 'Parro blijft tussendoor open staan' + (s.parroIsOpen ? '' : ' (nu niet, wordt zo opnieuw geprobeerd)') + '. ' : '') + (s.wakker && s.wakker.length ? 'Nachtcontrole om ' + s.wakker.join(' en ') + ': alleen kijken of de inlog er nog is' + (s.wakkerLaatst ? ' (laatst: ' + new Date(s.wakkerLaatst.tijd).toLocaleString('nl-NL') + ', ' + (s.wakkerLaatst.ok ? 'nog ingelogd' : 'niet gelukt') + ')' : '') + '. ' : '') + (s.codeIngevuld ? '' : '<b style="color:#B9441B">Vul de gezinscode en het adres van Meusie in bij Instellingen van deze add-on.</b>') + '</span>' +
     '<div class="rij"><button ' + (s.bezig ? 'disabled' : '') + ' onclick="ronde()">' + (s.bezig === 'ronde' ? 'Bezig met kijken…' : 'Nu kijken') + '</button>' +
     (s.isyAan ? '<button class="zacht" ' + (s.bezig ? 'disabled' : '') + ' onclick="opnieuw()">Isy-nieuws opnieuw laten lezen</button>' : '') + '</div>';
   document.getElementById('log').textContent = s.log.slice(-40).join('\\n');
@@ -272,7 +272,7 @@ http.createServer(async (req, res) => {
     if (!pad.startsWith("/api/")) return stuur(res, 200, PAGINA, "text/html; charset=utf-8");
     if (pad === "/api/status") {
       const s = lees(), o = instellingen();
-      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, wakker: o.wakker, wakkerLaatst: s.wakker || null, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus), isyAan: o.isy && !!o.isy_adres });
+      return stuur(res, 200, { bronnen: s.bronnen, laatste: s.laatste || null, log: s.log, tijden: o.tijden, parroOpen: o.parro && o.parroOpen, parroIsOpen: openGehouden(), wakker: o.wakker, wakkerLaatst: s.wakker || null, bezig: bezigMet(), codeIngevuld: !!(o.gezin_code && o.brievenbus), isyAan: o.isy && !!o.isy_adres });
     }
     if (req.method !== "POST" && pad !== "/api/scherm") return stuur(res, 405, { ok: false });
     if (pad === "/api/ronde") {
@@ -329,4 +329,14 @@ http.createServer(async (req, res) => {
   }
 }).listen(POORT, () => log(`Meusie Schoolpost staat klaar. Vaste tijden: ${instellingen().tijden.join(", ")}. Nachtcontrole: ${instellingen().wakker.join(", ") || "uit"}.`));
 
-process.on("SIGTERM", async () => { await sluit(); process.exit(0); });
+process.on("SIGTERM", async () => { await afsluiten(); process.exit(0); });
+
+// Parro tussen de rondes open laten staan, zoals de app op je telefoon: Parro sluit de inlog
+// na ongeveer 8 uur, maar een open pagina kan hem zelf vernieuwen.
+setTimeout(async () => {
+  const o = instellingen();
+  if (o.parro && o.parroOpen) {
+    await houdOpen("https://talk.parro.com/");
+    log(openGehouden() ? "Parro blijft tussen de rondes open staan in de browser." : "Parro open laten staan lukte nog niet; ik probeer het over een half uur opnieuw.");
+  }
+}, 15000);

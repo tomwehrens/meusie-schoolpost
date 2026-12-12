@@ -11,6 +11,9 @@ configuration:
   wakker_tijden:
     name: Nachtcontrole
     description: "Wanneer de add-on 's nachts heel even Parro en Isy opent, zodat de inlog niet verloopt. Er wordt dan niets gelezen of doorgestuurd. Haal de tijd weg om dit uit te zetten."
+  parro_open_houden:
+    name: Parro open laten staan
+    description: "Laat Parro tussen de rondes openstaan in de browser op de Pi, zoals de app op je telefoon. Dan kan Parro de inlog zelf vernieuwen. Kost wat extra geheugen."
   parro:
     name: Parro gebruiken
   parro_chats_toestaan:
