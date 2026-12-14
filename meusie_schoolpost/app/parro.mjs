@@ -69,6 +69,51 @@ function vanger(page) {
   return vangst;
 }
 
+// Automatisch opnieuw inloggen, zoals je het zelf zou doen: Parro openen, Inloggen, e-mailadres en wachtwoord
+// invullen op het inlogscherm van ParnasSys. Het wachtwoord gaat nergens anders heen en komt niet in het logboek.
+export async function parroInloggen(ctx, email, wachtwoord) {
+  const page = await ctx.newPage();
+  try {
+    await page.goto("https://talk.parro.com/", { waitUntil: "domcontentloaded", timeout: 60000 });
+    let geklikt = 0;
+    const plek = await wachtTot(async () => {
+      if (page.url().includes("inloggen.parnassys.net")) {
+        return (await page.locator("#signin-password").count().catch(() => 0)) ? "formulier" : null;
+      }
+      await semantiekAan(page);
+      const k = await knoppen(page);
+      if (k.some((x) => /^chats/i.test(x.tekst))) return "binnen";
+      if (k.some((x) => /^inloggen$/i.test(x.tekst)) && Date.now() - geklikt > 8000) { geklikt = Date.now(); await klikOpTekst(page, "Inloggen"); }
+      return null;
+    }, 60000);
+    if (plek === "binnen") return "al ingelogd";
+    if (plek !== "formulier") throw new Error("het inlogscherm van Parro kwam niet in beeld");
+    await page.fill("#signin-email", email);
+    await page.fill("#signin-password", wachtwoord);
+    // de knop Inloggen is op ParnasSys een link (data-testid="inloggen"); anders Enter in het wachtwoordveld
+    const knop = page.locator('[data-testid="inloggen"]').first();
+    if (await knop.count().catch(() => 0)) await knop.click();
+    else await page.press("#signin-password", "Enter");
+    const uitkomst = await wachtTot(async () => {
+      const url = page.url();
+      if (url.startsWith("https://talk.parro.com") && !url.includes("/login")) return "ok";
+      if (!url.includes("inloggen.parnassys.net")) return null;
+      const tekst = await page.evaluate(() => document.body?.innerText || "").catch(() => "");
+      const formulier = await page.locator("#signin-password").count().catch(() => 0);
+      if (formulier && /onjuist|ongeldig|niet correct|klopt niet|mislukt|geblokkeerd/i.test(tekst)) return "fout";
+      if (!formulier && /verificatie|code|authenticator|tweestaps|twee-staps/i.test(tekst)) return "code";
+      return null;
+    }, 45000);
+    if (uitkomst === "fout") throw new Error("ParnasSys accepteerde het e-mailadres of wachtwoord niet");
+    if (uitkomst === "code") throw new Error("Parro vraagt om een extra code; dan kan automatisch inloggen niet");
+    if (uitkomst !== "ok") throw new Error("na het inloggen kwam Parro niet terug");
+    await wacht(6000); // Parro rondt het inloggen zelf af
+    return "ingelogd";
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
 async function wachtTot(fn, ms) {
   const eind = Date.now() + ms;
   while (Date.now() < eind) {

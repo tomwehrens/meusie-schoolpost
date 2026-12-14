@@ -17,7 +17,8 @@ Om 21:00, 00:30 en 04:00 doet de add-on ook een korte nachtcontrole: hij opent a
 - Berichten in de groepen en schoolbrede berichten van de afgelopen drie weken.
 - Alleen chats waarvan de naam een woord uit **Toegestane chats** bevat (standaard: Kindgesprek). Alle andere chats, zoals die met zorg of therapie, blijven op de Pi en worden niet doorgestuurd.
 - Je eigen berichten in chats worden overgeslagen.
-- Je wachtwoord wordt niet bewaard. Alleen de ingelogde sessie staat in de map van deze add-on.
+- Je wachtwoord wordt niet bewaard, tenzij je zelf automatisch inloggen voor Parro aanzet (zie hieronder). Verder staat alleen de ingelogde sessie in de map van deze add-on.
+- **Automatisch inloggen bij Parro:** Parro sluit de inlog na ongeveer 8 uur. Vul je bij Instellingen je Parro-e-mailadres en -wachtwoord in, dan logt de add-on vanzelf opnieuw in als Parro je heeft uitgelogd. Het wachtwoord blijft op de Pi, gaat alleen naar het inlogscherm van ParnasSys en komt nooit in het logboek of bij Meusie. Let op: het staat ook in back-ups van Home Assistant. Lukt inloggen niet (bijvoorbeeld een verkeerd wachtwoord), dan probeert de add-on het pas na 12 uur opnieuw, zodat je account niet geblokkeerd raakt. Dit werkt alleen met een gewoon ParnasSys-account (e-mailadres en wachtwoord), niet via Microsoft of Google.
 - Parro blijft tussen de rondes open staan in de browser (zoals de app op je telefoon), zodat Parro de inlog zelf kan vernieuwen. Er wordt dan niets gelezen; dat gebeurt alleen op de vaste tijden. Uitzetten kan bij Instellingen (Parro open laten staan).
 
 ## Isy

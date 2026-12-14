@@ -14,6 +14,12 @@ configuration:
   parro_open_houden:
     name: Parro open laten staan
     description: "Laat Parro tussen de rondes openstaan in de browser op de Pi, zoals de app op je telefoon. Dan kan Parro de inlog zelf vernieuwen. Kost wat extra geheugen."
+  parro_email:
+    name: Parro e-mailadres (automatisch inloggen)
+    description: "Het e-mailadres waarmee je bij Parro inlogt. Vul dit en het wachtwoord alleen in als de add-on vanzelf opnieuw mag inloggen wanneer Parro je heeft uitgelogd."
+  parro_wachtwoord:
+    name: Parro wachtwoord (automatisch inloggen)
+    description: "Blijft op de Pi en gaat alleen naar het inlogscherm van ParnasSys. Let op: het staat ook in back-ups van Home Assistant. Leeg laten = niet automatisch inloggen."
   parro:
     name: Parro gebruiken
   parro_chats_toestaan:

@@ -3,7 +3,8 @@
 import http from "node:http";
 import { instellingen, lees, bewaar, log } from "./opslag.mjs";
 import { open, sluit, afsluiten, houdOpen, openGehouden, bezigMet, nogEven, wacht } from "./browser.mjs";
-import { rondeParro, wakkerParro, Uitgelogd } from "./parro.mjs";
+import { rondeParro, wakkerParro, parroInloggen, Uitgelogd } from "./parro.mjs";
+import crypto from "node:crypto";
 import { rondeIsy, wakkerIsy } from "./isy.mjs";
 
 const POORT = 8099;
@@ -19,6 +20,37 @@ async function naarMeusie(body) {
   return r.json().catch(() => ({}));
 }
 
+/* ---------- automatisch opnieuw inloggen bij Parro ---------- */
+// Alleen als e-mailadres en wachtwoord zijn ingevuld. Niet vaker dan eens per 20 minuten, en na een mislukte
+// poging (bijvoorbeeld een verkeerd wachtwoord) pas na 12 uur opnieuw, zodat het account niet geblokkeerd raakt.
+const sleutelVan = (o) => crypto.createHash("sha256").update(o.parroEmail + "\n" + o.parroWachtwoord).digest("hex").slice(0, 16);
+async function parroAutoInlog(ctx, o, s, waarom) {
+  if (!o.parroEmail || !o.parroWachtwoord) return false;
+  const nu = Date.now();
+  const a = s.autoInlog || {};
+  if (a.ok === false && a.sleutel === sleutelVan(o) && nu - a.tijd < 12 * 3600e3) {
+    log("Automatisch inloggen bij Parro sla ik over: het lukte eerder niet. Pas het wachtwoord aan of log zelf in.");
+    return false;
+  }
+  if (a.tijd && nu - a.tijd < 20 * 60000) return false;
+  log(`Parro was uitgelogd; ik log automatisch opnieuw in (${waarom}).`);
+  try {
+    const r = await parroInloggen(ctx, o.parroEmail, o.parroWachtwoord);
+    s.autoInlog = { tijd: nu, ok: true };
+    log(r === "al ingelogd" ? "Parro bleek toch nog ingelogd." : "Automatisch inloggen bij Parro gelukt.");
+    bewaar();
+    return true;
+  } catch (e) {
+    s.autoInlog = { tijd: nu, ok: false, fout: e.message, sleutel: sleutelVan(o) };
+    log(`Automatisch inloggen bij Parro mislukt: ${e.message}.`);
+    bewaar();
+    return false;
+  }
+}
+const uitTekst = (s) => s.autoInlog && s.autoInlog.ok === false && Date.now() - s.autoInlog.tijd < 12 * 3600e3
+  ? `Parro: uitgelogd en automatisch inloggen lukte niet (${s.autoInlog.fout}), log opnieuw in via Home Assistant > Schoolpost`
+  : "Parro: uitgelogd, log opnieuw in via Home Assistant > Schoolpost";
+
 /* ---------- een ronde ---------- */
 let laatsteRonde = null;
 export async function ronde(waarom) {
@@ -32,7 +64,12 @@ export async function ronde(waarom) {
     if (o.parro) {
       try {
         const eersteKeer = !Object.keys(s.gezien).some((k) => k.startsWith("parro:"));
-        const r = await rondeParro(ctx, o, (ref) => !!s.gezien[ref], eersteKeer);
+        let r;
+        try { r = await rondeParro(ctx, o, (ref) => !!s.gezien[ref], eersteKeer); }
+        catch (e) {
+          if (!(e instanceof Uitgelogd) || !(await parroAutoInlog(ctx, o, s, waarom))) throw e;
+          r = await rondeParro(ctx, o, (ref) => !!s.gezien[ref], eersteKeer);
+        }
         let doorgestuurd = 0;
         for (const b of r.berichten) {
           await naarMeusie(b);
@@ -47,7 +84,7 @@ export async function ronde(waarom) {
         resultaat.ok = false;
         const uit = e instanceof Uitgelogd;
         s.bronnen.parro = { ok: false, uitgelogd: uit, tijd: Date.now(), bericht: e.message };
-        resultaat.delen.push(uit ? "Parro: uitgelogd, log opnieuw in via Home Assistant > Schoolpost" : `Parro: ${e.message}`);
+        resultaat.delen.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
         log(`Parro mislukt: ${e.message}`);
       }
     }
@@ -106,11 +143,16 @@ export async function wakker(waarom) {
   try {
     const ctx = await open("ronde");
     if (o.parro) {
-      try { await wakkerParro(ctx); }
-      catch (e) {
+      try {
+        try { await wakkerParro(ctx); }
+        catch (e) {
+          if (!(e instanceof Uitgelogd) || !(await parroAutoInlog(ctx, o, s, "nachtcontrole"))) throw e;
+          await wakkerParro(ctx);
+        }
+      } catch (e) {
         const uit = e instanceof Uitgelogd;
         if (uit) s.bronnen.parro = { ok: false, uitgelogd: true, tijd: Date.now(), bericht: e.message };
-        fout.push(uit ? "Parro: uitgelogd, log opnieuw in via Home Assistant > Schoolpost" : `Parro: ${e.message}`);
+        fout.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
       }
     }
     if (o.isy) {

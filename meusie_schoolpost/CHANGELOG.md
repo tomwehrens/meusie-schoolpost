@@ -1,3 +1,7 @@
+## 0.7.0
+- Automatisch opnieuw inloggen bij Parro: vul bij Instellingen je Parro-e-mailadres en -wachtwoord in. Logt Parro je uit (dat gebeurt na ongeveer 8 uur), dan logt de add-on vanzelf weer in. Het wachtwoord blijft op de Pi en komt niet in het logboek. Na een mislukte poging pas na 12 uur opnieuw.
+- "Parro open laten staan" staat voor nieuwe installaties standaard uit: het hielp niet.
+
 ## 0.6.0
 - Parro blijft tussen de rondes open staan in de browser, zoals de app op je telefoon. Parro sloot de inlog na ongeveer 8 uur, ook met controles tussendoor; een open pagina kan de inlog zelf vernieuwen. Er wordt tussendoor niets gelezen of doorgestuurd.
 - Elk half uur wordt de inlog op de Pi bewaard, zodat een herstart van de add-on hem niet kost.
