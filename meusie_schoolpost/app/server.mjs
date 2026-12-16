@@ -28,7 +28,8 @@ async function parroAutoInlog(ctx, o, s, waarom) {
   if (!o.parroEmail || !o.parroWachtwoord) return false;
   const nu = Date.now();
   const a = s.autoInlog || {};
-  if (a.ok === false && a.sleutel === sleutelVan(o) && nu - a.tijd < 12 * 3600e3) {
+  // alleen bij een geweigerd wachtwoord of een extra code 12 uur wachten (anders kan het account geblokkeerd raken)
+  if (a.ok === false && a.blok && a.sleutel === sleutelVan(o) && nu - a.tijd < 12 * 3600e3) {
     log("Automatisch inloggen bij Parro sla ik over: het lukte eerder niet. Pas het wachtwoord aan of log zelf in.");
     return false;
   }
@@ -41,7 +42,7 @@ async function parroAutoInlog(ctx, o, s, waarom) {
     bewaar();
     return true;
   } catch (e) {
-    s.autoInlog = { tijd: nu, ok: false, fout: e.message, sleutel: sleutelVan(o) };
+    s.autoInlog = { tijd: nu, ok: false, fout: e.message, sleutel: sleutelVan(o), blok: /accepteerde|extra code/.test(e.message) };
     log(`Automatisch inloggen bij Parro mislukt: ${e.message}.`);
     bewaar();
     return false;

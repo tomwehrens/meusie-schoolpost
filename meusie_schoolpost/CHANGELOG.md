@@ -1,3 +1,8 @@
+## 0.7.1
+- Automatisch inloggen bij Parro werkt nu ook als Parro blijft hangen op een verlopen inlog: dan wist de add-on de opgeslagen gegevens van Parro zelf (niet van ParnasSys of Isy) en begint opnieuw, zoals een verse browser. Herkent ook knoppen als "Opnieuw inloggen".
+- Lukt het niet, dan staat in het logboek op welke pagina de add-on bleef steken (zonder e-mailadressen).
+- Alleen na een geweigerd wachtwoord of een extra code wacht de add-on 12 uur; bij andere fouten probeert hij het bij de volgende controle opnieuw.
+
 ## 0.7.0
 - Automatisch opnieuw inloggen bij Parro: vul bij Instellingen je Parro-e-mailadres en -wachtwoord in. Logt Parro je uit (dat gebeurt na ongeveer 8 uur), dan logt de add-on vanzelf weer in. Het wachtwoord blijft op de Pi en komt niet in het logboek. Na een mislukte poging pas na 12 uur opnieuw.
 - "Parro open laten staan" staat voor nieuwe installaties standaard uit: het hielp niet.
