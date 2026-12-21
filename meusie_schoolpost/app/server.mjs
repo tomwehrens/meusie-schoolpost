@@ -20,6 +20,17 @@ async function naarMeusie(body) {
   return r.json().catch(() => ({}));
 }
 
+/* ---------- logboek naar Meusie (zodat problemen op afstand te zien zijn) ---------- */
+// De laatste regels van het logboek, zonder e-mailadressen en zonder de lange lijsten met Parro-gegevens.
+const VERSIE = "0.7.2"; // gelijk houden met config.yaml
+async function logNaarMeusie() {
+  const regels = (lees().log || []).slice(-40)
+    .map((r) => r.replace(/\S+@\S+/g, "[e-mail]"))
+    .map((r) => (/Parro-gegevens gezien/.test(r) ? r.slice(0, 60) + " …" : r.slice(0, 400)));
+  const tekst = `versie ${VERSIE}\n` + regels.join("\n");
+  await naarMeusie({ type: "status", bron: "schoolpost_log", ok: true, bericht: tekst.slice(-5800) }).catch(() => {});
+}
+
 /* ---------- automatisch opnieuw inloggen bij Parro ---------- */
 // Alleen als e-mailadres en wachtwoord zijn ingevuld. Niet vaker dan eens per 20 minuten, en na een mislukte
 // poging (bijvoorbeeld een verkeerd wachtwoord) pas na 12 uur opnieuw, zodat het account niet geblokkeerd raakt.
@@ -127,6 +138,7 @@ export async function ronde(waarom) {
   resultaat.eind = new Date().toISOString();
   s.laatste = resultaat;
   log(`Ronde klaar: ${resultaat.delen.join(" | ") || "niets te doen"}`);
+  logNaarMeusie();
   bewaar();
   await naarMeusie({ type: "status", bron: "schoolpost", ok: resultaat.ok, aantal: resultaat.nieuw, bericht: resultaat.delen.join(". ") + "." }).catch((e) => log(`Status naar Meusie lukte niet: ${e.message}`));
   return resultaat;
@@ -171,6 +183,7 @@ export async function wakker(waarom) {
   }
   s.wakker = { tijd: Date.now(), ok: !fout.length };
   log(`Nachtcontrole klaar: ${fout.length ? fout.join(" | ") : "nog ingelogd"}`);
+  logNaarMeusie();
   bewaar();
   // alleen als de inlog al weg is, hoort Meusie het (dan zie je het 's ochtends meteen)
   const uitgelogd = fout.filter((f) => f.includes("uitgelogd"));
@@ -370,7 +383,7 @@ http.createServer(async (req, res) => {
     log(`Fout: ${e.message}`);
     return stuur(res, 500, { ok: false, fout: e.message });
   }
-}).listen(POORT, () => log(`Meusie Schoolpost staat klaar. Vaste tijden: ${instellingen().tijden.join(", ")}. Nachtcontrole: ${instellingen().wakker.join(", ") || "uit"}.`));
+}).listen(POORT, () => log(`Meusie Schoolpost ${VERSIE} staat klaar. Vaste tijden: ${instellingen().tijden.join(", ")}. Nachtcontrole: ${instellingen().wakker.join(", ") || "uit"}.`));
 
 process.on("SIGTERM", async () => { await afsluiten(); process.exit(0); });
 

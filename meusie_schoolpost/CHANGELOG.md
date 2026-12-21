@@ -1,3 +1,7 @@
+## 0.7.2
+- Na elke ronde en controle gaan de laatste 40 regels van het logboek naar Meusie (zonder e-mailadressen, zonder wachtwoord), zodat problemen op afstand te zien zijn zonder dat je het logboek hoeft over te typen.
+- Het versienummer staat in het logboek bij het opstarten.
+
 ## 0.7.1
 - Automatisch inloggen bij Parro werkt nu ook als Parro blijft hangen op een verlopen inlog: dan wist de add-on de opgeslagen gegevens van Parro zelf (niet van ParnasSys of Isy) en begint opnieuw, zoals een verse browser. Herkent ook knoppen als "Opnieuw inloggen".
 - Lukt het niet, dan staat in het logboek op welke pagina de add-on bleef steken (zonder e-mailadressen).
