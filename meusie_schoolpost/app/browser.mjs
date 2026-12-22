@@ -4,14 +4,18 @@
 // zodat die zijn inlog zelf kan vernieuwen.
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { PROFIEL, KOEKJES } from "./opslag.mjs";
+import { PROFIEL, KOEKJES, log } from "./opslag.mjs";
 
 // sessiecookies terugzetten die bij de vorige keer sluiten zijn bewaard
 async function zetSessieTerug(c) {
   try {
     const lijst = JSON.parse(fs.readFileSync(KOEKJES, "utf8"));
     if (Array.isArray(lijst) && lijst.length) await c.addCookies(lijst);
-  } catch { /* nog niets bewaard */ }
+    // voor het logboek: hoeveel sessiecookies per site (geen inhoud)
+    const per = {};
+    for (const k of Array.isArray(lijst) ? lijst : []) { const d = String(k.domain || "").replace(/^\./, "").split(".").slice(-2).join("."); per[d] = (per[d] || 0) + 1; }
+    log(`Browser gestart, sessie teruggezet: ${Object.entries(per).map(([d, n]) => `${d} ${n}`).join(", ") || "niets"}.`);
+  } catch { log("Browser gestart, geen bewaarde sessie gevonden."); }
 }
 // sessiecookies bewaren (alleen op de Pi, alleen leesbaar voor de add-on)
 async function bewaarSessie(c) {

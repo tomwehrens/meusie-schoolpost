@@ -22,7 +22,7 @@ async function naarMeusie(body) {
 
 /* ---------- logboek naar Meusie (zodat problemen op afstand te zien zijn) ---------- */
 // De laatste regels van het logboek, zonder e-mailadressen en zonder de lange lijsten met Parro-gegevens.
-const VERSIE = "0.7.2"; // gelijk houden met config.yaml
+const VERSIE = "0.7.3"; // gelijk houden met config.yaml
 async function logNaarMeusie() {
   const regels = (lees().log || []).slice(-40)
     .map((r) => r.replace(/\S+@\S+/g, "[e-mail]"))

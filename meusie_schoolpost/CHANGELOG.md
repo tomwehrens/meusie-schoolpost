@@ -1,3 +1,7 @@
+## 0.7.3
+- Automatisch inloggen bij Parro herkent nu ook het scherm "Je sessie is verlopen – vul je wachtwoord opnieuw in" van ParnasSys (alleen een wachtwoordveld). Daar bleef hij steken.
+- Bij het starten van de browser staat in het logboek hoeveel bewaarde sessiecookies per site zijn teruggezet (geen inhoud), om het uitloggen van Isy na een herstart te kunnen uitzoeken.
+
 ## 0.7.2
 - Na elke ronde en controle gaan de laatste 40 regels van het logboek naar Meusie (zonder e-mailadressen, zonder wachtwoord), zodat problemen op afstand te zien zijn zonder dat je het logboek hoeft over te typen.
 - Het versienummer staat in het logboek bij het opstarten.

@@ -86,9 +86,10 @@ export async function parroInloggen(ctx, email, wachtwoord) {
     let geklikt = 0;
     return wachtTot(async () => {
       if (page.url().includes("inloggen.parnassys.net")) {
-        if (await page.locator("#signin-password").count().catch(() => 0)) return "formulier";
+        // het gewone formulier, of het scherm "Je sessie is verlopen – vul je wachtwoord opnieuw in"
+        if (await page.locator("input[type=password]:visible").count().catch(() => 0)) return "formulier";
         // soms eerst alleen het e-mailadres
-        const mail = page.locator("#signin-email, input[type=email], input[autocomplete=username]").first();
+        const mail = page.locator("#signin-email:visible, input[type=email]:visible").first();
         if (await mail.count().catch(() => 0) && Date.now() - geklikt > 8000) {
           geklikt = Date.now();
           await mail.fill(email).catch(() => {});
@@ -124,18 +125,25 @@ export async function parroInloggen(ctx, email, wachtwoord) {
       log(`Parro-inlog: nog steeds geen inlogscherm (${await waar()}).`);
       throw new Error("het inlogscherm van Parro kwam niet in beeld");
     }
-    await page.fill("#signin-email", email).catch(() => {});
-    await page.fill("#signin-password", wachtwoord);
-    // de knop Inloggen is op ParnasSys een link (data-testid="inloggen"); anders Enter in het wachtwoordveld
-    const knop = page.locator('[data-testid="inloggen"]').first();
+    // e-mailadres alleen als dat veld er (zichtbaar en leeg) staat; bij "sessie verlopen" vraagt ParnasSys alleen het wachtwoord
+    const mailVeld = page.locator("#signin-email:visible, input[name=emailadres]:visible").first();
+    if (await mailVeld.count().catch(() => 0)) {
+      const waarde = await mailVeld.inputValue().catch(() => "");
+      if (!waarde && await mailVeld.isEditable().catch(() => false)) await mailVeld.fill(email).catch(() => {});
+    }
+    const wwVeld = page.locator("input[type=password]:visible").first();
+    await wwVeld.fill(wachtwoord);
+    // de knop is op ParnasSys een link (data-testid="inloggen") of een knop "Inloggen"/"Doorgaan"; anders Enter
+    let knop = page.locator('[data-testid="inloggen"]:visible').first();
+    if (!(await knop.count().catch(() => 0))) knop = page.locator("button:visible, a.btn:visible, input[type=submit]:visible").filter({ hasText: /inloggen|doorgaan|verder|ga verder|log in/i }).first();
     if (await knop.count().catch(() => 0)) await knop.click();
-    else await page.press("#signin-password", "Enter");
+    else await wwVeld.press("Enter");
     const uitkomst = await wachtTot(async () => {
       const url = page.url();
       if (url.startsWith("https://talk.parro.com") && !url.includes("/login")) return "ok";
       if (!url.includes("inloggen.parnassys.net")) return null;
       const tekst = await page.evaluate(() => document.body?.innerText || "").catch(() => "");
-      const formulier = await page.locator("#signin-password").count().catch(() => 0);
+      const formulier = await page.locator("input[type=password]:visible").count().catch(() => 0);
       if (formulier && /onjuist|ongeldig|niet correct|klopt niet|mislukt|geblokkeerd/i.test(tekst)) return "fout";
       if (!formulier && /verificatie|code|authenticator|tweestaps|twee-staps/i.test(tekst)) return "code";
       return null;
