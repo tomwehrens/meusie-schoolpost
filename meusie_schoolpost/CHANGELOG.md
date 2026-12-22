@@ -1,3 +1,7 @@
+## 0.7.5
+- Automatisch inloggen bij Parro wacht nu tot Parro echt op het beginscherm staat. Het wachtwoord werd wel geaccepteerd, maar de pagina werd gesloten voordat Parro de inlog had bewaard.
+- Geen melding meer in Meusie als Parro even is uitgelogd en de add-on dat zelf kan herstellen. Pas als het drie keer achter elkaar niet lukt, of als het wachtwoord wordt geweigerd, krijg je een melding.
+
 ## 0.7.4
 - Isy (en Parro) blijven ingelogd na een herstart van de add-on, bijvoorbeeld bij een update. De add-on bewaart nu alle cookies van de scholen zelf, ook die met een einddatum; de browser schreef die niet altijd op tijd weg.
 

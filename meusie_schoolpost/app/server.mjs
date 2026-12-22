@@ -22,7 +22,7 @@ async function naarMeusie(body) {
 
 /* ---------- logboek naar Meusie (zodat problemen op afstand te zien zijn) ---------- */
 // De laatste regels van het logboek, zonder e-mailadressen en zonder de lange lijsten met Parro-gegevens.
-const VERSIE = "0.7.4"; // gelijk houden met config.yaml
+const VERSIE = "0.7.5"; // gelijk houden met config.yaml
 async function logNaarMeusie() {
   const regels = (lees().log || []).slice(-40)
     .map((r) => r.replace(/\S+@\S+/g, "[e-mail]"))
@@ -59,6 +59,9 @@ async function parroAutoInlog(ctx, o, s, waarom) {
     return false;
   }
 }
+// Kan de add-on het zelf herstellen? Dan is uitgelogd zijn geen probleem voor Meusie (geen melding),
+// tenzij het drie keer achter elkaar niet lukte of het wachtwoord werd geweigerd.
+const zelfHerstel = (o, s) => !!(o.parroEmail && o.parroWachtwoord) && !(s.autoInlog && s.autoInlog.blok) && (s.parroHerstelFouten || 0) < 3;
 const uitTekst = (s) => s.autoInlog && s.autoInlog.ok === false && Date.now() - s.autoInlog.tijd < 12 * 3600e3
   ? `Parro: uitgelogd en automatisch inloggen lukte niet (${s.autoInlog.fout}), log opnieuw in via Home Assistant > Schoolpost`
   : "Parro: uitgelogd, log opnieuw in via Home Assistant > Schoolpost";
@@ -90,13 +93,20 @@ export async function ronde(waarom) {
           await wacht(400);
         }
         s.bronnen.parro = { ok: true, tijd: Date.now(), bericht: `${r.groepen === 1 ? "1 groep" : r.groepen + " groepen"} en ${r.chats === 1 ? "1 chat" : r.chats + " chats"} bekeken, ${doorgestuurd} nieuw.` };
+        s.parroHerstelFouten = 0;
         resultaat.delen.push(`Parro: ${doorgestuurd === 0 ? "niets nieuws" : doorgestuurd === 1 ? "1 nieuw bericht" : doorgestuurd + " nieuwe berichten"}`);
         resultaat.nieuw += doorgestuurd;
       } catch (e) {
-        resultaat.ok = false;
         const uit = e instanceof Uitgelogd;
         s.bronnen.parro = { ok: false, uitgelogd: uit, tijd: Date.now(), bericht: e.message };
-        resultaat.delen.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
+        if (uit) s.parroHerstelFouten = (s.parroHerstelFouten || 0) + 1;
+        if (uit && zelfHerstel(o, s)) {
+          // geen alarm: bij de volgende controle logt de add-on opnieuw in
+          resultaat.delen.push("Parro: even uitgelogd, ik log bij de volgende controle vanzelf weer in");
+        } else {
+          resultaat.ok = false;
+          resultaat.delen.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
+        }
         log(`Parro mislukt: ${e.message}`);
       }
     }
@@ -162,10 +172,16 @@ export async function wakker(waarom) {
           if (!(e instanceof Uitgelogd) || !(await parroAutoInlog(ctx, o, s, "nachtcontrole"))) throw e;
           await wakkerParro(ctx);
         }
+        s.parroHerstelFouten = 0;
       } catch (e) {
         const uit = e instanceof Uitgelogd;
-        if (uit) s.bronnen.parro = { ok: false, uitgelogd: true, tijd: Date.now(), bericht: e.message };
-        fout.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
+        if (uit) {
+          s.bronnen.parro = { ok: false, uitgelogd: true, tijd: Date.now(), bericht: e.message };
+          s.parroHerstelFouten = (s.parroHerstelFouten || 0) + 1;
+        }
+        // kan de add-on het zelf herstellen, dan geen melding (alleen in het logboek)
+        if (uit && zelfHerstel(o, s)) log("Parro is even uitgelogd; bij de volgende controle log ik vanzelf weer in.");
+        else fout.push(uit ? uitTekst(s) : `Parro: ${e.message}`);
       }
     }
     if (o.isy) {

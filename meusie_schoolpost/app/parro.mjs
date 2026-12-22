@@ -151,7 +151,16 @@ export async function parroInloggen(ctx, email, wachtwoord) {
     if (uitkomst === "fout") throw new Error("ParnasSys accepteerde het e-mailadres of wachtwoord niet");
     if (uitkomst === "code") throw new Error("Parro vraagt om een extra code; dan kan automatisch inloggen niet");
     if (uitkomst !== "ok") { log(`Parro-inlog: na het inloggen ${await waar()}.`); throw new Error("na het inloggen kwam Parro niet terug"); }
-    await wacht(6000); // Parro rondt het inloggen zelf af
+    // Parro rondt het inloggen zelf af (op de Pi kan dat even duren): wachten tot het beginscherm er echt staat,
+    // anders sluiten we de pagina voordat Parro de inlog heeft bewaard
+    const binnen = await wachtTot(async () => {
+      if (page.url().includes("inloggen.parnassys.net")) return null;
+      await semantiekAan(page);
+      const k = await knoppen(page);
+      return k.some((x) => /^chats/i.test(x.tekst)) ? "ja" : null;
+    }, 90000);
+    if (!binnen) { log(`Parro-inlog: wachtwoord geaccepteerd, maar Parro kwam niet op het beginscherm (${await waar()}).`); throw new Error("Parro kwam na het inloggen niet op het beginscherm"); }
+    await wacht(3000); // nog even, zodat Parro alles heeft weggeschreven
     return "ingelogd";
   } finally {
     await page.close().catch(() => {});
