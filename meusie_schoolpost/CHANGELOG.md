@@ -1,3 +1,6 @@
+## 0.7.4
+- Isy (en Parro) blijven ingelogd na een herstart van de add-on, bijvoorbeeld bij een update. De add-on bewaart nu alle cookies van de scholen zelf, ook die met een einddatum; de browser schreef die niet altijd op tijd weg.
+
 ## 0.7.3
 - Automatisch inloggen bij Parro herkent nu ook het scherm "Je sessie is verlopen – vul je wachtwoord opnieuw in" van ParnasSys (alleen een wachtwoordveld). Daar bleef hij steken.
 - Bij het starten van de browser staat in het logboek hoeveel bewaarde sessiecookies per site zijn teruggezet (geen inhoud), om het uitloggen van Isy na een herstart te kunnen uitzoeken.

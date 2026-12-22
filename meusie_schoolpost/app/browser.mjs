@@ -9,7 +9,8 @@ import { PROFIEL, KOEKJES, log } from "./opslag.mjs";
 // sessiecookies terugzetten die bij de vorige keer sluiten zijn bewaard
 async function zetSessieTerug(c) {
   try {
-    const lijst = JSON.parse(fs.readFileSync(KOEKJES, "utf8"));
+    const nu = Date.now() / 1000;
+    const lijst = (JSON.parse(fs.readFileSync(KOEKJES, "utf8")) || []).filter((k) => k && (k.expires === -1 || k.expires > nu));
     if (Array.isArray(lijst) && lijst.length) await c.addCookies(lijst);
     // voor het logboek: hoeveel sessiecookies per site (geen inhoud)
     const per = {};
@@ -17,10 +18,13 @@ async function zetSessieTerug(c) {
     log(`Browser gestart, sessie teruggezet: ${Object.entries(per).map(([d, n]) => `${d} ${n}`).join(", ") || "niets"}.`);
   } catch { log("Browser gestart, geen bewaarde sessie gevonden."); }
 }
-// sessiecookies bewaren (alleen op de Pi, alleen leesbaar voor de add-on)
+// cookies van de scholen bewaren (alleen op de Pi, alleen leesbaar voor de add-on).
+// Alle cookies, ook die met een einddatum: de browser schrijft die zelf niet altijd op tijd weg
+// voordat de add-on herstart (bij een update), en dan was je bij Isy uitgelogd.
+const SCHOLEN = /(^|\.)(parro\.com|parnassys\.net|isy-school\.nl)$/i;
 async function bewaarSessie(c) {
   try {
-    const sessie = (await c.cookies()).filter((k) => k.expires === -1);
+    const sessie = (await c.cookies()).filter((k) => SCHOLEN.test(String(k.domain || "").replace(/^\./, "")));
     fs.writeFileSync(KOEKJES, JSON.stringify(sessie), { mode: 0o600 });
   } catch { /* browser was al dicht */ }
 }
